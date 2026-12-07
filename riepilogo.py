@@ -1,7 +1,7 @@
 import pandas as pd
 import streamlit as st
 from dati_regole import calcola_stato_completo, genera_pool_40
-from step_torneo import descrivi_struttura_torneo, genera_rivali_torneo
+from step_torneo import descrivi_struttura_torneo, ottieni_rivali_configurati
 from stile import mostra_lavagna_modulo, mostra_stato_in_fondo
 
 
@@ -11,8 +11,9 @@ def _formatta_membro_staff(membro):
     return f"{membro['Nome']} (Skill {membro['Skill Staff']})"
 
 
-def render_riepilogo(vai_a_step):
-    st.markdown('<span class="step-badge">Squadra & Torneo · Inizio RUN</span>', unsafe_allow_html=True)
+def render_riepilogo(vai_a_step, solo_squadra=False):
+    badge_txt = "Riepilogo della Squadra" if solo_squadra else "Riepilogo Completo · Squadra & Torneo"
+    st.markdown(f'<span class="step-badge">{badge_txt}</span>', unsafe_allow_html=True)
 
     d_is = st.session_state.data_identita_stile
     d_tr = st.session_state.data_tattica_ruolo
@@ -54,24 +55,23 @@ def render_riepilogo(vai_a_step):
 
     mostra_lavagna_modulo(schieramento)
 
-    st.markdown("### 🏆 Torneo & Squadre Partecipanti")
-    st.markdown(
-        f'<div class="club-card">'
-        f'<div class="club-role-label">{d_tor["nome_torneo"]}</div>'
-        f'<strong>Formula:</strong> {d_tor["formula"]} ({d_tor["n_squadre"]} squadre)<br>'
-        f'<span>{descrivi_struttura_torneo(d_tor["formula"], d_tor["n_squadre"])}</span>'
-        f'</div>',
-        unsafe_allow_html=True,
-    )
+    if not solo_squadra:
+        st.markdown("### 🏆 Torneo & Squadre Partecipanti")
+        st.markdown(
+            f'<div class="club-card">'
+            f'<div class="club-role-label">{d_tor["nome_torneo"]}</div>'
+            f'<strong>Formula:</strong> {d_tor["formula"]} ({d_tor["n_squadre"]} squadre) &nbsp;·&nbsp; '
+            f'<strong>Rivali:</strong> {d_tor.get("modalita_rivali", "Scelta automatica")}<br>'
+            f'<span>{descrivi_struttura_torneo(d_tor["formula"], d_tor["n_squadre"])}</span>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
 
-    rivali = genera_rivali_torneo(
-        n_rivali=d_tor["n_squadre"] - 1,
-        nome_squadra_utente=d_sr["nome_squadra"],
-        seed=int(d_tor["seed_rivali"]),
-    )
-    with st.expander(f"Elenco completo partecipanti ({d_tor['n_squadre']} squadre)", expanded=False):
-        df_riv = pd.DataFrame(rivali)[["Squadra", "Modulo", "Stile", "Forza Rosa", "ATT", "DIF", "Ordine"]]
-        st.dataframe(df_riv, use_container_width=True, hide_index=True)
+        rivali = ottieni_rivali_configurati(d_tor, d_sr["nome_squadra"])
+        if rivali:
+            with st.expander(f"Elenco squadre rivali ({len(rivali)} avversarie)", expanded=True):
+                df_riv = pd.DataFrame(rivali)[["Squadra", "Modulo", "Stile", "Forza Rosa", "ATT", "DIF", "Ordine"]]
+                st.dataframe(df_riv, use_container_width=True, hide_index=True)
 
     st.markdown("### Staff tecnico e dirigenziale")
     sc1, sc2, sc3, sc4 = st.columns(4)
@@ -127,12 +127,24 @@ def render_riepilogo(vai_a_step):
     mostra_stato_in_fondo("Valori base finali della Squadra", stats, carte)
 
     st.markdown("")
-    c_b1, c_b2 = st.columns([1, 3])
-    with c_b1:
-        if st.button("← Modifica Torneo"):
-            vai_a_step(4)
-    with c_b2:
-        if st.button("🔄 Avvia una nuova RUN da capo"):
-            st.session_state.step = 1
-            st.session_state.data_squadra_rosa["scelti_ids"] = []
-            st.rerun()
+    if solo_squadra:
+        c_b1, c_b2 = st.columns([1, 3])
+        with c_b1:
+            if st.button("← Modifica Squadra / Rosa"):
+                vai_a_step(3)
+        with c_b2:
+            if st.button("Prosegui al Setting del Torneo →", type="primary"):
+                vai_a_step(5)
+    else:
+        c_b1, c_b2, c_b3 = st.columns([1, 1, 2])
+        with c_b1:
+            if st.button("← Modifica Torneo"):
+                vai_a_step(5)
+        with c_b2:
+            if st.button("Rivedi Squadra"):
+                vai_a_step(4)
+        with c_b3:
+            if st.button("🔄 Avvia una nuova RUN da capo"):
+                st.session_state.step = 1
+                st.session_state.data_squadra_rosa["scelti_ids"] = []
+                st.rerun()
