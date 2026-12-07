@@ -1,11 +1,8 @@
+import importlib
 import streamlit as st
 import dati_regole
 from disponibilita_pre_partita import render_disponibilita_pre_partita
 from motore_partita import render_partita_a_blocchi
-from step_identita import render_step_1_identita, render_step_2_stile
-from step_squadra import render_step_4_squadra_rosa
-from step_tattica import render_step_3_tattica_ruolo
-from step_torneo import render_step_5_torneo, render_step_6_riepilogo
 from torneo_live import render_pre_partita_torneo
 
 
@@ -14,6 +11,43 @@ st.set_page_config(
     page_icon="⚽",
     layout="wide",
 )
+
+
+def _carica_funzione(nome_modulo: str, nome_funzione: str):
+    try:
+        mod = importlib.import_module(nome_modulo)
+        fn = getattr(mod, nome_funzione, None)
+        if callable(fn):
+            return fn
+    except ModuleNotFoundError:
+        pass
+    return None
+
+
+def _fallback_step(numero_step: int, vai_a_step):
+    st.warning(
+        f"Modulo per lo **Step {numero_step}** non trovato nel repository. "
+        "Puoi comunque passare direttamente al Torneo / Matchday."
+    )
+    c1, c2, c3 = st.columns(3)
+    with c1:
+        if st.button("← Step precedente", key=f"prev_{numero_step}"):
+            vai_a_step(max(1, numero_step - 1))
+    with c2:
+        if st.button("Step successivo →", key=f"next_{numero_step}"):
+            vai_a_step(min(9, numero_step + 1))
+    with c3:
+        if st.button("🏆 Vai al Torneo (Step 7)", type="primary", key=f"to_t_{numero_step}"):
+            vai_a_step(7)
+
+
+render_step_1_identita = _carica_funzione("step_identita", "render_step_1_identita")
+render_step_2_stile = _carica_funzione("step_identita", "render_step_2_stile")
+render_step_3_tattica_ruolo = _carica_funzione("step_tattica", "render_step_3_tattica_ruolo")
+render_step_4_squadra_rosa = _carica_funzione("step_squadra", "render_step_4_squadra_rosa")
+render_step_5_torneo = _carica_funzione("step_torneo", "render_step_5_torneo")
+render_step_6_riepilogo = _carica_funzione("step_torneo", "render_step_6_riepilogo")
+
 
 _FALLBACK_IDENTITA_STILE = {
     "nome": "Mister",
@@ -155,23 +189,22 @@ st.progress(
     text=step_labels.get(step_corrente, "Matchday · Partita a Blocchi"),
 )
 
-if step_corrente == 1:
-    render_step_1_identita(vai_a_step)
-elif step_corrente == 2:
-    render_step_2_stile(vai_a_step)
-elif step_corrente == 3:
-    render_step_3_tattica_ruolo(vai_a_step)
-elif step_corrente == 4:
-    render_step_4_squadra_rosa(vai_a_step)
-elif step_corrente == 5:
-    render_step_5_torneo(vai_a_step)
-elif step_corrente == 6:
-    render_step_6_riepilogo(vai_a_step)
-elif step_corrente == 7:
-    render_pre_partita_torneo(vai_a_step)
-elif step_corrente == 8:
-    render_disponibilita_pre_partita(vai_a_step)
-elif step_corrente >= 9:
+_STEP_HANDLERS = {
+    1: render_step_1_identita,
+    2: render_step_2_stile,
+    3: render_step_3_tattica_ruolo,
+    4: render_step_4_squadra_rosa,
+    5: render_step_5_torneo,
+    6: render_step_6_riepilogo,
+    7: render_pre_partita_torneo,
+    8: render_disponibilita_pre_partita,
+}
+
+if step_corrente >= 9:
     render_partita_a_blocchi(vai_a_step)
 else:
-    render_step_1_identita(vai_a_step)
+    handler = _STEP_HANDLERS.get(step_corrente)
+    if callable(handler):
+        handler(vai_a_step)
+    else:
+        _fallback_step(step_corrente, vai_a_step)
