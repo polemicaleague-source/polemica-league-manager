@@ -3,9 +3,65 @@ import pandas as pd
 import streamlit as st
 
 st.set_page_config(
-    page_title="Polemica League Manager — Setup Run",
+    page_title="Polemica League Manager",
     page_icon="⚽",
     layout="wide",
+)
+
+# Stile visivo pulito e moderno
+st.markdown(
+    """
+    <style>
+        .main .block-container {
+            max-width: 1080px;
+            padding-top: 2rem;
+            padding-bottom: 3rem;
+        }
+        .hero-box {
+            background: linear-gradient(135deg, #111827 0%, #1f2937 100%);
+            color: #f9fafb;
+            padding: 1.5rem 1.8rem;
+            border-radius: 14px;
+            border: 1px solid #374151;
+            margin-bottom: 1.25rem;
+        }
+        .hero-title {
+            font-size: 1.75rem;
+            font-weight: 700;
+            margin: 0 0 0.35rem 0;
+        }
+        .hero-sub {
+            color: #d1d5db;
+            font-size: 0.98rem;
+            margin: 0;
+        }
+        .step-badge {
+            display: inline-block;
+            background: #2563eb;
+            color: #ffffff;
+            font-weight: 600;
+            font-size: 0.8rem;
+            padding: 0.2rem 0.65rem;
+            border-radius: 999px;
+            margin-bottom: 0.6rem;
+            letter-spacing: 0.02em;
+        }
+        .card-box {
+            background-color: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 1.25rem 1.4rem;
+            margin-bottom: 1rem;
+        }
+        div[data-testid="stMetric"] {
+            background-color: #f8fafc;
+            border: 1px solid #e2e8f0;
+            padding: 0.75rem 1rem;
+            border-radius: 10px;
+        }
+    </style>
+    """,
+    unsafe_allow_html=True,
 )
 
 NOMI_POLEMICA_75 = [
@@ -36,115 +92,149 @@ MODULI = {
     "3-2-1 — Standard (3 DIF, 2 CC, 1 ATT | +1.5 Ordine, +1.0 DIF | -1.0 ATT)": (
         "3-2-1",
         {"att": -1.0, "dif": 1.0, "consumo": 0.0, "ordine": 1.5},
-        {"nome": "Standard 3-2-1", "famiglia": "Modulo", "effetto": "+5 DIF e +2 Ordine per 1 azione", "costo": 0.2, "momento": "Difesa"},
+        {"Nome Carta": "Standard 3-2-1", "Famiglia": "Modulo", "Momento": "Difesa", "Effetto": "+5 DIF e +2 Ordine per 1 azione", "Costo Stam": 0.2},
     ),
     "2-3-1 — Palleggio e Mezzali (2 DIF, 3 CC, 1 ATT | +2.0 ATT, +1.5 Ordine | -1.5 DIF, +0.04 cons/az)": (
         "2-3-1",
         {"att": 2.0, "dif": -1.5, "consumo": 0.04, "ordine": 1.5},
-        {"nome": "Catena Centrale", "famiglia": "Modulo", "effetto": "+6 ATT sulle verticalizzazioni per 1 azione", "costo": 0.3, "momento": "Attacco"},
+        {"Nome Carta": "Catena Centrale", "Famiglia": "Modulo", "Momento": "Attacco", "Effetto": "+6 ATT sulle verticalizzazioni per 1 azione", "Costo Stam": 0.3},
     ),
     "3-1-2 — Doppia Punta (3 DIF, 1 CC, 2 ATT | +2.5 ATT, +1.0 DIF | -1.5 Ordine, +0.05 cons/az)": (
         "3-1-2",
         {"att": 2.5, "dif": 1.0, "consumo": 0.05, "ordine": -1.5},
-        {"nome": "Due Punte", "famiglia": "Modulo", "effetto": "+7 ATT negli ultimi metri per 1 azione", "costo": 0.4, "momento": "Attacco"},
+        {"Nome Carta": "Due Punte", "Famiglia": "Modulo", "Momento": "Attacco", "Effetto": "+7 ATT negli ultimi metri per 1 azione", "Costo Stam": 0.4},
     ),
     "2-2-2 — Speculare (2 DIF, 2 CC, 2 ATT | +2.0 ATT, +1.0 DIF | -1.0 Ordine)": (
         "2-2-2",
         {"att": 2.0, "dif": 1.0, "consumo": 0.0, "ordine": -1.0},
-        {"nome": "Scambio 2-2-2", "famiglia": "Modulo", "effetto": "+5.5 ATT e mobilità fasce per 1 azione", "costo": 0.3, "momento": "A scelta"},
+        {"Nome Carta": "Scambio 2-2-2", "Famiglia": "Modulo", "Momento": "A scelta", "Effetto": "+5.5 ATT e mobilità fasce per 1 azione", "Costo Stam": 0.3},
     ),
     "1-2-3 — Terzo Tempo al Bar (1 DIF, 2 CC, 3 ATT | +4.5 ATT | -4.0 DIF, -2.5 Ordine, +0.12 cons/az)": (
         "1-2-3",
         {"att": 4.5, "dif": -4.0, "consumo": 0.12, "ordine": -2.5},
-        {"nome": "Tutti Avanti", "famiglia": "Modulo", "effetto": "+9 ATT per 1 azione (rischio alto)", "costo": 0.6, "momento": "Assalto"},
+        {"Nome Carta": "Tutti Avanti", "Famiglia": "Modulo", "Momento": "Assalto", "Effetto": "+9 ATT per 1 azione (rischio alto)", "Costo Stam": 0.6},
     ),
     "4-1-1 — Pullman 'Zero Alibi' (4 DIF, 1 CC, 1 ATT | +4.0 DIF, +2.0 Ordine | -3.0 ATT)": (
         "4-1-1",
         {"att": -3.0, "dif": 4.0, "consumo": 0.0, "ordine": 2.0},
-        {"nome": "Saracinesca", "famiglia": "Modulo", "effetto": "+7 DIF per 1 azione", "costo": 0.3, "momento": "Difesa"},
+        {"Nome Carta": "Saracinesca", "Famiglia": "Modulo", "Momento": "Difesa", "Effetto": "+7 DIF per 1 azione", "Costo Stam": 0.3},
     ),
 }
 
 IDEE = {
     "Palla a terra e triangoli (+0.5 ATT, +1.5 Ordine, -0.05 cons/az)": (
         {"att": 0.5, "dif": 0.0, "consumo": -0.05, "ordine": 1.5},
-        {"nome": "Triangoli Stretti", "famiglia": "Idea di gioco", "effetto": "+6 ATT e controllo per 1 azione", "costo": 0.3, "momento": "A scelta"},
+        {"Nome Carta": "Triangoli Stretti", "Famiglia": "Idea di gioco", "Momento": "A scelta", "Effetto": "+6 ATT e controllo per 1 azione", "Costo Stam": 0.3},
     ),
     "Verticale sulle fasce (+1.0 ATT, +0.06 cons/az)": (
         {"att": 1.0, "dif": 0.0, "consumo": 0.06, "ordine": 0.0},
-        {"nome": "Taglio Esterno", "famiglia": "Idea di gioco", "effetto": "+6.5 ATT sulle fasce per 1 azione", "costo": 0.4, "momento": "A scelta"},
+        {"Nome Carta": "Taglio Esterno", "Famiglia": "Idea di gioco", "Momento": "A scelta", "Effetto": "+6.5 ATT sulle fasce per 1 azione", "Costo Stam": 0.4},
     ),
     "Giro palla 'Fai correre loro' (+1.0 DIF, +2.0 Ordine, -0.08 cons/az)": (
         {"att": 0.0, "dif": 1.0, "consumo": -0.08, "ordine": 2.0},
-        {"nome": "Rondo Gestione", "famiglia": "Idea di gioco", "effetto": "+5 DIF per spezzare il ritmo per 1 azione", "costo": 0.2, "momento": "A scelta"},
+        {"Nome Carta": "Rondo Gestione", "Famiglia": "Idea di gioco", "Momento": "A scelta", "Effetto": "+5 DIF per spezzare il ritmo per 1 azione", "Costo Stam": 0.2},
     ),
     "Palla lunga 'Arrangiati davanti' (+1.5 ATT, -1.5 Ordine, +0.05 cons/az)": (
         {"att": 1.5, "dif": 0.0, "consumo": 0.05, "ordine": -1.5},
-        {"nome": "Lancione Pivot", "famiglia": "Idea di gioco", "effetto": "+7 ATT diretto per 1 azione", "costo": 0.4, "momento": "A scelta"},
+        {"Nome Carta": "Lancione Pivot", "Famiglia": "Idea di gioco", "Momento": "A scelta", "Effetto": "+7 ATT diretto per 1 azione", "Costo Stam": 0.4},
     ),
     "Scambi rapidi a uno-due (+1.5 ATT, +1.0 Ordine, +0.05 cons/az)": (
         {"att": 1.5, "dif": 0.0, "consumo": 0.05, "ordine": 1.0},
-        {"nome": "Uno-Due Rapido", "famiglia": "Idea di gioco", "effetto": "+6.5 ATT nello stretto per 1 azione", "costo": 0.35, "momento": "A scelta"},
+        {"Nome Carta": "Uno-Due Rapido", "Famiglia": "Idea di gioco", "Momento": "A scelta", "Effetto": "+6.5 ATT nello stretto per 1 azione", "Costo Stam": 0.35},
     ),
     "Sponda sul pivot e appoggio (+0.5 ATT, +1.0 DIF, +1.5 Ordine, -0.04 cons/az)": (
         {"att": 0.5, "dif": 1.0, "consumo": -0.04, "ordine": 1.5},
-        {"nome": "Sponda e Scarico", "famiglia": "Idea di gioco", "effetto": "+6 ATT o DIF su appoggio per 1 azione", "costo": 0.3, "momento": "A scelta"},
+        {"Nome Carta": "Sponda e Scarico", "Famiglia": "Idea di gioco", "Momento": "A scelta", "Effetto": "+6 ATT o DIF su appoggio per 1 azione", "Costo Stam": 0.3},
     ),
 }
 
 TATTICHE = {
     "Contropiede fulmineo (+1.5 ATT, +0.08 cons/az)": (
         {"att": 1.5, "dif": 0.0, "consumo": 0.08, "ordine": 0.0},
-        {"nome": "Ripartenza Letale", "famiglia": "Tattica", "effetto": "+8 ATT dopo recupero per 1 azione", "costo": 0.5, "momento": "Dopo recupero"},
+        {"Nome Carta": "Ripartenza Letale", "Famiglia": "Tattica", "Momento": "Dopo recupero", "Effetto": "+8 ATT dopo recupero per 1 azione", "Costo Stam": 0.5},
     ),
     "Pressing a ondate (+1.5 DIF, +0.12 cons/az)": (
         {"att": 0.0, "dif": 1.5, "consumo": 0.12, "ordine": 0.0},
-        {"nome": "Ondata Pressing", "famiglia": "Tattica", "effetto": "+7 DIF per forzare errore per 1 azione", "costo": 0.5, "momento": "Non possesso"},
+        {"Nome Carta": "Ondata Pressing", "Famiglia": "Tattica", "Momento": "Non possesso", "Effetto": "+7 DIF per forzare errore per 1 azione", "Costo Stam": 0.5},
     ),
     "Blocco basso e pulizia (+2.0 DIF, +1.5 Ordine, -0.05 cons/az)": (
         {"att": 0.0, "dif": 2.0, "consumo": -0.05, "ordine": 1.5},
-        {"nome": "Muro Basso", "famiglia": "Tattica", "effetto": "+6 DIF e ordine per 1 azione", "costo": 0.2, "momento": "Difesa bassa"},
+        {"Nome Carta": "Muro Basso", "Famiglia": "Tattica", "Momento": "Difesa bassa", "Effetto": "+6 DIF e ordine per 1 azione", "Costo Stam": 0.2},
     ),
     "Marcatura stretta e caos (+1.5 DIF, -1.5 Ordine, +0.10 cons/az)": (
         {"att": 0.0, "dif": 1.5, "consumo": 0.10, "ordine": -1.5},
-        {"nome": "Francobollo", "famiglia": "Tattica", "effetto": "+6.5 DIF su uomo chiave per 1 azione", "costo": 0.4, "momento": "Su uomo chiave"},
+        {"Nome Carta": "Francobollo", "Famiglia": "Tattica", "Momento": "Su uomo chiave", "Effetto": "+6.5 DIF su uomo chiave per 1 azione", "Costo Stam": 0.4},
     ),
     "Ripartenza diretta sul portiere (+2.0 ATT, -1.0 Ordine, +0.06 cons/az)": (
         {"att": 2.0, "dif": 0.0, "consumo": 0.06, "ordine": -1.0},
-        {"nome": "Lancio Veloce", "famiglia": "Tattica", "effetto": "+7.5 ATT in campo aperto per 1 azione", "costo": 0.35, "momento": "Ripresa dal basso"},
+        {"Nome Carta": "Lancio Veloce", "Famiglia": "Tattica", "Momento": "Ripresa dal basso", "Effetto": "+7.5 ATT in campo aperto per 1 azione", "Costo Stam": 0.35},
     ),
     "Copertura preventiva e densità (+1.5 DIF, +1.5 Ordine, -0.03 cons/az)": (
         {"att": 0.0, "dif": 1.5, "consumo": -0.03, "ordine": 1.5},
-        {"nome": "Densità Centrale", "famiglia": "Tattica", "effetto": "+6 DIF e copertura transizioni per 1 azione", "costo": 0.25, "momento": "Fase difensiva"},
+        {"Nome Carta": "Densità Centrale", "Famiglia": "Tattica", "Momento": "Fase difensiva", "Effetto": "+6 DIF e copertura transizioni per 1 azione", "Costo Stam": 0.25},
     ),
 }
 
 SPECIALITA = {
     "Palle inattive studiate (+1.0 ATT, +1.0 Ordine)": (
         {"att": 1.0, "dif": 0.0, "consumo": 0.0, "ordine": 1.0},
-        {"nome": "Schema su Fermo", "famiglia": "Specialità", "effetto": "+7.5 ATT su palla inattiva per 1 azione", "costo": 0.2, "momento": "Palla inattiva"},
+        {"Nome Carta": "Schema su Fermo", "Famiglia": "Specialità", "Momento": "Palla inattiva", "Effetto": "+7.5 ATT su palla inattiva per 1 azione", "Costo Stam": 0.2},
     ),
     "Cambio marcia nel finale (+1.0 ATT, +0.05 cons/az)": (
         {"att": 1.0, "dif": 0.0, "consumo": 0.05, "ordine": 0.0},
-        {"nome": "Sprint Finale", "famiglia": "Specialità", "effetto": "+8 ATT nell'ultimo quarto per 1 azione", "costo": 0.5, "momento": "Ultimo quarto"},
+        {"Nome Carta": "Sprint Finale", "Famiglia": "Specialità", "Momento": "Ultimo quarto", "Effetto": "+8 ATT nell'ultimo quarto per 1 azione", "Costo Stam": 0.5},
     ),
     "Calma sotto pressione (+1.0 DIF, +2.5 Ordine)": (
         {"att": 0.0, "dif": 1.0, "consumo": 0.0, "ordine": 2.5},
-        {"nome": "Testa Fredda", "famiglia": "Specialità", "effetto": "+6 DIF nei momenti caldi per 1 azione", "costo": 0.2, "momento": "Momento caldo"},
+        {"Nome Carta": "Testa Fredda", "Famiglia": "Specialità", "Momento": "Momento caldo", "Effetto": "+6 DIF nei momenti caldi per 1 azione", "Costo Stam": 0.2},
     ),
     "Rotazione lampo (+2.5 Ordine, -0.04 cons/az)": (
         {"att": 0.0, "dif": 0.0, "consumo": -0.04, "ordine": 2.5},
-        {"nome": "Cambio Lampo", "famiglia": "Specialità", "effetto": "+5.5 DIF/ritmo dopo cambio per 1 azione", "costo": 0.2, "momento": "Dopo cambio"},
+        {"Nome Carta": "Cambio Lampo", "Famiglia": "Specialità", "Momento": "Dopo cambio", "Effetto": "+5.5 DIF/ritmo dopo cambio per 1 azione", "Costo Stam": 0.2},
     ),
     "Pressione sulle rimesse (+1.5 ATT, +0.06 cons/az)": (
         {"att": 1.5, "dif": 0.0, "consumo": 0.06, "ordine": 0.0},
-        {"nome": "Morso su Rimessa", "famiglia": "Specialità", "effetto": "+7 ATT su recupero alto per 1 azione", "costo": 0.35, "momento": "Rimessa laterale"},
+        {"Nome Carta": "Morso su Rimessa", "Famiglia": "Specialità", "Momento": "Rimessa laterale", "Effetto": "+7 ATT su recupero alto per 1 azione", "Costo Stam": 0.35},
     ),
     "Gestione del vantaggio (+1.0 DIF, +2.0 Ordine, -0.05 cons/az)": (
         {"att": 0.0, "dif": 1.0, "consumo": -0.05, "ordine": 2.0},
-        {"nome": "Controllo Gara", "famiglia": "Specialità", "effetto": "+6 DIF per gestire il vantaggio per 1 azione", "costo": 0.2, "momento": "In vantaggio"},
+        {"Nome Carta": "Controllo Gara", "Famiglia": "Specialità", "Momento": "In vantaggio", "Effetto": "+6 DIF per gestire il vantaggio per 1 azione", "Costo Stam": 0.2},
     ),
 }
+
+# Stato sequenziale della run
+if "step" not in st.session_state:
+    st.session_state.step = 1
+if "data_1a" not in st.session_state:
+    st.session_state.data_1a = {
+        "nome": "Massimiliano",
+        "cognome": "Chirico",
+        "soprannome": "",
+        "mod_label": list(MODULI.keys())[0],
+        "idea_label": list(IDEE.keys())[0],
+    }
+if "data_1b" not in st.session_state:
+    st.session_state.data_1b = {
+        "tatt_label": list(TATTICHE.keys())[0],
+        "spec_label": list(SPECIALITA.keys())[0],
+        "ruolo_run": "Giocatore-allenatore (doppio ruolo, -1.5 Ordine, scheda #1 in rosa)",
+        "ruolo_campo": "DIF",
+    }
+if "data_1c" not in st.session_state:
+    st.session_state.data_1c = {
+        "nome_squadra": "Polemica Team",
+        "seed_pool": 2026,
+        "scelti_ids": [],
+        "auto_fill": False,
+        "vice_id": None,
+        "pres_id": None,
+        "resp_id": None,
+    }
+
+
+def vai_a_step(n):
+    st.session_state.step = n
+    st.rerun()
 
 
 def calcola_overall(ruolo, att, dif):
@@ -215,126 +305,235 @@ def genera_pool_40(escludi_nome="", seed=2026):
     return grezzi
 
 
-st.title("⚽ Polemica League Manager — Setup della Run (1A + 1B + 1C)")
-st.caption("Prototipo interattivo: configura identità, stile di gioco, rosa da 20 giocatori e staff tecnico.")
+def calcola_stato_1ab():
+    d1a = st.session_state.data_1a
+    d1b = st.session_state.data_1b
+    is_gioc_all = d1b["ruolo_run"].startswith("Giocatore-allenatore")
 
-tab_1a, tab_1b, tab_1c, tab_riep = st.tabs([
-    "1A · Identità & Stile Base",
-    "1B · Tattica & Ruolo",
-    "1C · Squadra, Rosa (20) & Staff",
-    "📋 Riepilogo Run",
-])
+    schieramento, base_m, carta_m = MODULI[d1a["mod_label"]]
+    base_i, carta_i = IDEE[d1a["idea_label"]]
+    base_t, carta_t = TATTICHE[d1b["tatt_label"]]
+    base_s, carta_s = SPECIALITA[d1b["spec_label"]]
 
-# ---------------- TAB 1A ----------------
-with tab_1a:
-    st.subheader("Fase 1A — Identità, Modulo e Idea di Gioco")
-    col1, col2, col3 = st.columns(3)
-    with col1:
-        nome = st.text_input("Nome", value="Massimiliano")
-    with col2:
-        cognome = st.text_input("Cognome", value="Chirico")
-    with col3:
-        soprannome = st.text_input("Soprannome (opzionale)", value="")
+    stats = {
+        k: round(base_m[k] + base_i[k] + base_t[k] + base_s[k], 2)
+        for k in ["att", "dif", "consumo", "ordine"]
+    }
+    carte = [carta_m, carta_i, carta_t, carta_s]
 
-    mod_label = st.selectbox("1. Modulo di riferimento", list(MODULI.keys()))
-    idea_label = st.selectbox("2. Idea di gioco", list(IDEE.keys()))
+    if not is_gioc_all:
+        stats["ordine"] = round(stats["ordine"] + 3.0, 2)
+        carte.append({"Nome Carta": "Guida Bordo Campo", "Famiglia": "Specialità", "Momento": "Lettura gara", "Effetto": "+5 ATT o DIF leggendo il match", "Costo Stam": 0.1})
+        carte.append({"Nome Carta": "Lettura Allenatore", "Famiglia": "Specialità", "Momento": "1x match", "Effetto": "Carta extra: +6.5 ATT o DIF in 1 azione", "Costo Stam": 0.1})
+    else:
+        stats["ordine"] = round(stats["ordine"] - 1.5, 2)
+        carte.append({"Nome Carta": "Voce in Campo", "Famiglia": "Specialità", "Momento": "In campo", "Effetto": "+6 ATT trascinando i compagni per 1 azione", "Costo Stam": 0.4})
 
-# ---------------- TAB 1B ----------------
-with tab_1b:
-    st.subheader("Fase 1B — Tattica, Specialità e Ruolo nella Run")
-    tatt_label = st.selectbox("3. Tattica", list(TATTICHE.keys()))
-    spec_label = st.selectbox("4. Specialità", list(SPECIALITA.keys()))
+    scheda_ag = None
+    if is_gioc_all:
+        ruolo_campo = d1b["ruolo_campo"]
+        att_ag = int(max(45, min(90, 70 + stats["att"] * 1.5)))
+        dif_ag = int(max(45, min(90, 70 + stats["dif"] * 1.5)))
+        if ruolo_campo == "ATT":
+            att_ag = max(att_ag, 76)
+        elif ruolo_campo == "DIF":
+            dif_ag = max(dif_ag, 76)
+        elif ruolo_campo == "POR":
+            dif_ag = max(dif_ag, 78)
+            att_ag = min(att_ag, 42)
+        stam_ag = 9.5 if stats["consumo"] >= 0.12 else (9.0 if stats["consumo"] >= 0.04 else (8.0 if stats["ordine"] >= 4.0 else 8.5))
+        nome_puro = f"{d1a['nome']} {d1a['cognome']}".strip()
+        etichetta_ag = f"{d1a['nome']} '{d1a['soprannome']}' {d1a['cognome']}".strip() if d1a["soprannome"] else nome_puro
+        scheda_ag = {
+            "ID": 0,
+            "Ruolo": ruolo_campo,
+            "Nome": f"{etichetta_ag} [ALL-GIOC]",
+            "ATT": att_ag,
+            "DIF": dif_ag,
+            "OVR": calcola_overall(ruolo_campo, att_ag, dif_ag),
+            "Stamina": stam_ag,
+            "Tratto": "Strappo in fascia",
+            "Attitudine Staff": "Allenatore",
+            "Skill Staff": 85,
+        }
 
+    return schieramento, is_gioc_all, stats, carte, scheda_ag
+
+
+# Hero header
+st.markdown(
+    """
+    <div class="hero-box">
+        <div class="hero-title">⚽ Polemica League Manager</div>
+        <p class="hero-sub">Percorso guidato passo dopo passo: compila uno step e premi il pulsante per passare al successivo.</p>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+step_labels = {
+    1: "Step 1 di 4 · Fase 1A (Identità, Modulo e Idea)",
+    2: "Step 2 di 4 · Fase 1B (Tattica, Specialità e Ruolo)",
+    3: "Step 3 di 4 · Fase 1C (Squadra, Rosa da 20 e Staff)",
+    4: "Step 4 di 4 · Riepilogo Run",
+}
+st.progress(st.session_state.step / 4, text=step_labels[st.session_state.step])
+
+# =====================================================================
+# STEP 1: FASE 1A
+# =====================================================================
+if st.session_state.step == 1:
+    st.markdown('<span class="step-badge">FASE 1A</span>', unsafe_allow_html=True)
+    st.subheader("Identità, Modulo e Idea di Gioco")
+
+    d1a = st.session_state.data_1a
+    c1, c2, c3 = st.columns(3)
+    with c1:
+        nome = st.text_input("Nome", value=d1a["nome"])
+    with c2:
+        cognome = st.text_input("Cognome", value=d1a["cognome"])
+    with c3:
+        soprannome = st.text_input("Soprannome (opzionale)", value=d1a["soprannome"])
+
+    mod_label = st.selectbox(
+        "1. Modulo di riferimento",
+        list(MODULI.keys()),
+        index=list(MODULI.keys()).index(d1a["mod_label"]),
+    )
+    idea_label = st.selectbox(
+        "2. Idea di gioco",
+        list(IDEE.keys()),
+        index=list(IDEE.keys()).index(d1a["idea_label"]),
+    )
+
+    _, bm, _ = MODULI[mod_label]
+    bi, _ = IDEE[idea_label]
+    anteprima = {k: round(bm[k] + bi[k], 2) for k in ["att", "dif", "consumo", "ordine"]}
+
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Parziale ATT", f"{anteprima['att']:+.1f}")
+    m2.metric("Parziale DIF", f"{anteprima['dif']:+.1f}")
+    m3.metric("Parziale Consumo/az", f"{anteprima['consumo']:+.2f}")
+    m4.metric("Parziale Ordine", f"{anteprima['ordine']:+.1f}")
+
+    st.markdown("")
+    if st.button("Prosegui alla Fase 1B →", type="primary"):
+        st.session_state.data_1a = {
+            "nome": nome.strip() or "Massimiliano",
+            "cognome": cognome.strip() or "Chirico",
+            "soprannome": soprannome.strip(),
+            "mod_label": mod_label,
+            "idea_label": idea_label,
+        }
+        vai_a_step(2)
+
+# =====================================================================
+# STEP 2: FASE 1B
+# =====================================================================
+elif st.session_state.step == 2:
+    st.markdown('<span class="step-badge">FASE 1B</span>', unsafe_allow_html=True)
+    st.subheader("Tattica, Specialità e Ruolo nella Run")
+
+    d1b = st.session_state.data_1b
+    tatt_label = st.selectbox(
+        "3. Tattica",
+        list(TATTICHE.keys()),
+        index=list(TATTICHE.keys()).index(d1b["tatt_label"]),
+    )
+    spec_label = st.selectbox(
+        "4. Specialità",
+        list(SPECIALITA.keys()),
+        index=list(SPECIALITA.keys()).index(d1b["spec_label"]),
+    )
+
+    ruolo_options = [
+        "Giocatore-allenatore (doppio ruolo, -1.5 Ordine, scheda #1 in rosa)",
+        "Solo allenatore (+3.0 Ordine, +1 carta extra)",
+    ]
     ruolo_run = st.radio(
         "5. Come imposti il tuo ruolo nella run?",
-        [
-            "Solo allenatore (+3.0 Ordine, +1 carta extra)",
-            "Giocatore-allenatore (doppio ruolo, -1.5 Ordine, scheda #1 in rosa)",
-        ],
+        ruolo_options,
+        index=ruolo_options.index(d1b["ruolo_run"]),
     )
+
     is_gioc_all = ruolo_run.startswith("Giocatore-allenatore")
-    ruolo_campo = "DIF"
+    ruolo_campo = d1b["ruolo_campo"]
     if is_gioc_all:
-        ruolo_campo = st.selectbox("Scegli il tuo ruolo in campo (#1 in rosa)", ["ATT", "CC", "DIF", "POR"], index=2)
+        ruoli_campo = ["ATT", "CC", "DIF", "POR"]
+        ruolo_campo = st.selectbox(
+            "Scegli il tuo ruolo in campo (#1 in rosa)",
+            ruoli_campo,
+            index=ruoli_campo.index(ruolo_campo),
+        )
 
-# Calcolo cumulativo 1A + 1B
-schieramento, base_m, carta_m = MODULI[mod_label]
-base_i, carta_i = IDEE[idea_label]
-base_t, carta_t = TATTICHE[tatt_label]
-base_s, carta_s = SPECIALITA[spec_label]
+    st.markdown("")
+    col_back, col_next = st.columns([1, 3])
+    with col_back:
+        if st.button("← Torna a 1A"):
+            vai_a_step(1)
+    with col_next:
+        if st.button("Prosegui alla Fase 1C →", type="primary"):
+            st.session_state.data_1b = {
+                "tatt_label": tatt_label,
+                "spec_label": spec_label,
+                "ruolo_run": ruolo_run,
+                "ruolo_campo": ruolo_campo,
+            }
+            vai_a_step(3)
 
-stats = {
-    k: round(base_m[k] + base_i[k] + base_t[k] + base_s[k], 2)
-    for k in ["att", "dif", "consumo", "ordine"]
-}
-carte = [carta_m, carta_i, carta_t, carta_s]
+# =====================================================================
+# STEP 3: FASE 1C
+# =====================================================================
+elif st.session_state.step == 3:
+    st.markdown('<span class="step-badge">FASE 1C</span>', unsafe_allow_html=True)
+    st.subheader("Nome Squadra, Rosa (20) e Staff")
 
-if not is_gioc_all:
-    stats["ordine"] = round(stats["ordine"] + 3.0, 2)
-    carte.append({"nome": "Guida Bordo Campo", "famiglia": "Specialità", "effetto": "+5 ATT o DIF leggendo il match", "costo": 0.1, "momento": "Lettura gara"})
-    carte.append({"nome": "Lettura Allenatore", "famiglia": "Specialità", "effetto": "Carta extra: +6.5 ATT o DIF in 1 azione", "costo": 0.1, "momento": "1x match"})
-else:
-    stats["ordine"] = round(stats["ordine"] - 1.5, 2)
-    carte.append({"nome": "Voce in Campo", "famiglia": "Specialità", "effetto": "+6 ATT trascinando i compagni per 1 azione", "costo": 0.4, "momento": "In campo"})
+    d1a = st.session_state.data_1a
+    d1c = st.session_state.data_1c
+    _, is_gioc_all, _, _, scheda_ag = calcola_stato_1ab()
 
-scheda_ag = None
-if is_gioc_all:
-    att_ag = int(max(45, min(90, 70 + stats["att"] * 1.5)))
-    dif_ag = int(max(45, min(90, 70 + stats["dif"] * 1.5)))
-    if ruolo_campo == "ATT":
-        att_ag = max(att_ag, 76)
-    elif ruolo_campo == "DIF":
-        dif_ag = max(dif_ag, 76)
-    elif ruolo_campo == "POR":
-        dif_ag = max(dif_ag, 78)
-        att_ag = min(att_ag, 42)
-    stam_ag = 9.5 if stats["consumo"] >= 0.12 else (9.0 if stats["consumo"] >= 0.04 else (8.0 if stats["ordine"] >= 4.0 else 8.5))
-    etichetta_ag = f"{nome} '{soprannome}' {cognome}".strip() if soprannome else f"{nome} {cognome}".strip()
-    scheda_ag = {
-        "ID": 0,
-        "Nome": f"{etichetta_ag} [ALL-GIOC]",
-        "Ruolo": ruolo_campo,
-        "ATT": att_ag,
-        "DIF": dif_ag,
-        "OVR": calcola_overall(ruolo_campo, att_ag, dif_ag),
-        "Stamina": stam_ag,
-        "Tratto": "Strappo in fascia",
-        "Tipo Tratto": "Individuale",
-        "Attitudine Staff": "Allenatore",
-        "Skill Staff": 85,
-    }
+    c_sq, c_seed = st.columns([3, 1])
+    with c_sq:
+        nome_squadra = st.text_input("Nome della squadra", value=d1c["nome_squadra"])
+    with c_seed:
+        seed_pool = st.number_input("Seed pool", min_value=1, max_value=99999, value=int(d1c["seed_pool"]))
 
-# ---------------- TAB 1C ----------------
-with tab_1c:
-    st.subheader("Fase 1C — Nome Squadra, Rosa (20) e Staff")
-    nome_squadra = st.text_input("Nome della squadra", value="Polemica Team")
-
-    col_seed, _ = st.columns([1, 3])
-    with col_seed:
-        seed_pool = st.number_input("Seed estrazione pool (cambia i 40 estratti)", min_value=1, max_value=99999, value=2026)
-
-    nome_puro = f"{nome} {cognome}".strip()
+    nome_puro = f"{d1a['nome']} {d1a['cognome']}".strip()
     pool_40 = genera_pool_40(escludi_nome=nome_puro if is_gioc_all else "", seed=int(seed_pool))
-    df_pool = pd.DataFrame(pool_40)[["ID", "Ruolo", "Nome", "ATT", "DIF", "OVR", "Stamina", "Tratto", "Attitudine Staff", "Skill Staff"]]
+    df_pool = pd.DataFrame(pool_40)[
+        ["ID", "Ruolo", "Nome", "ATT", "DIF", "OVR", "Stamina", "Tratto", "Attitudine Staff", "Skill Staff"]
+    ]
 
     posti_da_scegliere = 19 if is_gioc_all else 20
     if is_gioc_all:
-        st.info(f"Sei **Giocatore-allenatore**: il tuo profilo è già il **#1** della rosa di **{nome_squadra}**. Seleziona altri **{posti_da_scegliere}** giocatori dal pool di 40.")
+        st.info(
+            f"Sei **Giocatore-allenatore**: il tuo profilo è già il **#1** della rosa di **{nome_squadra}**. "
+            f"Scegli altri **{posti_da_scegliere}** giocatori dal pool di 40 (ordinati per ruolo: POR, DIF, CC, ATT)."
+        )
     else:
-        st.info(f"Sei **Solo allenatore**: seleziona **{posti_da_scegliere}** giocatori dal pool di 40 per **{nome_squadra}**.")
+        st.info(
+            f"Sei **Solo allenatore**: scegli **{posti_da_scegliere}** giocatori dal pool di 40 per **{nome_squadra}** "
+            f"(ordinati per ruolo: POR, DIF, CC, ATT)."
+        )
 
-    with st.expander("Visualizza tabella completa del pool di 40 giocatori (ordinati per ruolo)", expanded=True):
+    with st.expander("Visualizza pool completo (40 giocatori ordinati per ruolo)", expanded=True):
         st.dataframe(df_pool, use_container_width=True, hide_index=True)
 
     opzioni_pool = {
-        f"#{g['ID']:02d} [{g['Ruolo']}] {g['Nome']} — OVR {g['OVR']} (ATT {g['ATT']}/DIF {g['DIF']}, Stam {g['Stamina']}) | Staff: {g['Attitudine Staff']} ({g['Skill Staff']})": g["ID"]
+        f"#{g['ID']:02d} [{g['Ruolo']}] {g['Nome']} — OVR {g['OVR']} (ATT {g['ATT']}/DIF {g['DIF']}, Stam {g['Stamina']})": g["ID"]
         for g in pool_40
     }
+    label_by_id = {v: k for k, v in opzioni_pool.items()}
+    default_labels = [label_by_id[gid] for gid in d1c["scelti_ids"] if gid in label_by_id][:posti_da_scegliere]
 
-    auto_fill = st.checkbox("Completa automaticamente i posti mancanti con i migliori per Overall", value=False)
+    auto_fill = st.checkbox(
+        "Completa automaticamente i posti mancanti con i migliori per Overall",
+        value=d1c["auto_fill"],
+    )
     scelti_labels = st.multiselect(
-        f"Scegli i giocatori per la rosa (massimo {posti_da_scegliere})",
+        f"Seleziona i giocatori per la rosa (massimo {posti_da_scegliere})",
         options=list(opzioni_pool.keys()),
+        default=default_labels,
         max_selections=posti_da_scegliere,
     )
     scelti_ids = [opzioni_pool[lbl] for lbl in scelti_labels]
@@ -348,48 +547,117 @@ with tab_1c:
         )[:mancanti]
         scelti_ids.extend([g["ID"] for g in migliori_rimasti])
 
-    rosa_finale = []
-    if scheda_ag:
-        rosa_finale.append(scheda_ag)
-    rosa_finale.extend([g for g in pool_40 if g["ID"] in scelti_ids])
-    rosa_finale.sort(key=lambda g: (0 if g["ID"] == 0 else 1, ORDINE_RUOLI[g["Ruolo"]], -g["OVR"]))
-
     st.markdown("---")
-    st.markdown("### Composizione Staff (scelto esclusivamente tra i restanti del pool)")
+    st.markdown("#### Composizione Staff (scelto esclusivamente tra i restanti del pool)")
     restanti_staff = [g for g in pool_40 if g["ID"] not in scelti_ids]
     restanti_ordinati = sorted(restanti_staff, key=lambda x: x["Skill Staff"], reverse=True)
-    opzioni_staff = {
-        f"#{g['ID']:02d} {g['Nome']} — Attitudine: {g['Attitudine Staff']} (Skill {g['Skill Staff']})": g["ID"]
-        for g in restanti_ordinati
-    }
 
-    c_v, c_p, c_r = st.columns(3)
-    with c_v:
-        vice_lbl = st.selectbox("Vice-allenatore", list(opzioni_staff.keys()), index=0)
-    with c_p:
-        pres_opts = [k for k in opzioni_staff.keys() if k != vice_lbl]
-        pres_lbl = st.selectbox("Presidente", pres_opts, index=0)
-    with c_r:
-        resp_opts = [k for k in pres_opts if k != pres_lbl]
-        resp_lbl = st.selectbox("Responsabile", resp_opts, index=0)
+    if len(restanti_ordinati) >= 3:
+        opzioni_staff = {
+            f"#{g['ID']:02d} {g['Nome']} — Attitudine: {g['Attitudine Staff']} (Skill {g['Skill Staff']})": g["ID"]
+            for g in restanti_ordinati
+        }
+        staff_labels = list(opzioni_staff.keys())
 
-# ---------------- TAB RIEPILOGO ----------------
-with tab_riep:
-    st.subheader(f"Riepilogo Run — {nome_squadra}")
+        idx_v = next((i for i, l in enumerate(staff_labels) if opzioni_staff[l] == d1c["vice_id"]), 0)
+        c_v, c_p, c_r = st.columns(3)
+        with c_v:
+            vice_lbl = st.selectbox("Vice-allenatore", staff_labels, index=idx_v)
+        pres_opts = [l for l in staff_labels if l != vice_lbl]
+        idx_p = next((i for i, l in enumerate(pres_opts) if opzioni_staff[l] == d1c["pres_id"]), 0)
+        with c_p:
+            pres_lbl = st.selectbox("Presidente", pres_opts, index=idx_p)
+        resp_opts = [l for l in pres_opts if l != pres_lbl]
+        idx_r = next((i for i, l in enumerate(resp_opts) if opzioni_staff[l] == d1c["resp_id"]), 0)
+        with c_r:
+            resp_lbl = st.selectbox("Responsabile", resp_opts, index=idx_r)
+
+        vice_id = opzioni_staff[vice_lbl]
+        pres_id = opzioni_staff[pres_lbl]
+        resp_id = opzioni_staff[resp_lbl]
+    else:
+        st.warning("Seleziona meno giocatori per la rosa così restano almeno 3 giocatori fuori per lo staff.")
+        vice_id = pres_id = resp_id = None
+
+    st.markdown("")
+    col_back, col_next = st.columns([1, 3])
+    with col_back:
+        if st.button("← Torna a 1B"):
+            vai_a_step(2)
+    with col_next:
+        if st.button("Completa e vai al Riepilogo →", type="primary"):
+            st.session_state.data_1c = {
+                "nome_squadra": nome_squadra.strip() or "Polemica Team",
+                "seed_pool": int(seed_pool),
+                "scelti_ids": scelti_ids,
+                "auto_fill": auto_fill,
+                "vice_id": vice_id,
+                "pres_id": pres_id,
+                "resp_id": resp_id,
+            }
+            vai_a_step(4)
+
+# =====================================================================
+# STEP 4: RIEPILOGO
+# =====================================================================
+else:
+    st.markdown('<span class="step-badge">RIEPILOGO RUN</span>', unsafe_allow_html=True)
+    d1a = st.session_state.data_1a
+    d1c = st.session_state.data_1c
+    schieramento, is_gioc_all, stats, carte, scheda_ag = calcola_stato_1ab()
+
+    nome_completo = f"{d1a['nome']} {d1a['cognome']}".strip()
+    if d1a["soprannome"]:
+        nome_completo += f" ('{d1a['soprannome']}')"
+
+    st.subheader(f"{d1c['nome_squadra']} — Riepilogo Setup")
+    st.markdown(f"**Allenatore:** {nome_completo} · **Modulo:** `{schieramento}` · **Modalità:** {'Giocatore-allenatore' if is_gioc_all else 'Solo allenatore'}")
+
     m1, m2, m3, m4 = st.columns(4)
     m1.metric("Base ATT", f"{stats['att']:+.1f}")
     m2.metric("Base DIF", f"{stats['dif']:+.1f}")
     m3.metric("Consumo / azione", f"{stats['consumo']:+.2f}")
     m4.metric("Ordine Squadra", f"{stats['ordine']:+.1f}")
 
-    st.markdown(f"**Allenatore:** {nome} {cognome}" + (f" ('{soprannome}')" if soprannome else "") + f" · **Modulo:** {schieramento}")
-    st.markdown(f"**Staff tecnico:** Vice-allenatore: *{vice_lbl.split(' — ')[0]}* | Presidente: *{pres_lbl.split(' — ')[0]}* | Responsabile: *{resp_lbl.split(' — ')[0]}*")
+    nome_puro = f"{d1a['nome']} {d1a['cognome']}".strip()
+    pool_40 = genera_pool_40(escludi_nome=nome_puro if is_gioc_all else "", seed=int(d1c["seed_pool"]))
+    by_id = {g["ID"]: g for g in pool_40}
+
+    vice_g = by_id.get(d1c["vice_id"])
+    pres_g = by_id.get(d1c["pres_id"])
+    resp_g = by_id.get(d1c["resp_id"])
+
+    st.markdown("#### Staff assegnato (fuori dalla rosa dei 20)")
+    sc1, sc2, sc3 = st.columns(3)
+    sc1.write(f"**Vice-allenatore:** {vice_g['Nome']} (Skill {vice_g['Skill Staff']})" if vice_g else "**Vice-allenatore:** —")
+    sc2.write(f"**Presidente:** {pres_g['Nome']} (Skill {pres_g['Skill Staff']})" if pres_g else "**Presidente:** —")
+    sc3.write(f"**Responsabile:** {resp_g['Nome']} (Skill {resp_g['Skill Staff']})" if resp_g else "**Responsabile:** —")
 
     st.markdown("#### Mazzo base dell'allenatore")
     st.dataframe(pd.DataFrame(carte), use_container_width=True, hide_index=True)
 
-    st.markdown(f"#### Rosa selezionata ({len(rosa_finale)}/{20} giocatori)")
-    if len(rosa_finale) < 20:
-        st.warning(f"Hai selezionato {len(rosa_finale)} giocatori su 20. Torna nella scheda **1C** per completare la rosa (oppure spunta il completamento automatico).")
-    df_rosa = pd.DataFrame(rosa_finale)[["ID", "Ruolo", "Nome", "ATT", "DIF", "OVR", "Stamina", "Tratto"]]
-    st.dataframe(df_rosa, use_container_width=True, hide_index=True)
+    rosa_finale = []
+    if scheda_ag:
+        rosa_finale.append(scheda_ag)
+    for gid in d1c["scelti_ids"]:
+        if gid in by_id:
+            rosa_finale.append(by_id[gid])
+    rosa_finale.sort(key=lambda g: (0 if g["ID"] == 0 else 1, ORDINE_RUOLI[g["Ruolo"]], -g["OVR"]))
+
+    st.markdown(f"#### Rosa selezionata ({len(rosa_finale)} / 20)")
+    if rosa_finale:
+        df_rosa = pd.DataFrame(rosa_finale)[["ID", "Ruolo", "Nome", "ATT", "DIF", "OVR", "Stamina", "Tratto"]]
+        st.dataframe(df_rosa, use_container_width=True, hide_index=True)
+    else:
+        st.info("Nessun giocatore ancora confermato nella rosa. Torna allo Step 3 per selezionarli o attivare il completamento automatico.")
+
+    st.markdown("")
+    c_b1, c_b2 = st.columns([1, 3])
+    with c_b1:
+        if st.button("← Modifica Step 3"):
+            vai_a_step(3)
+    with c_b2:
+        if st.button("Ricomincia nuova run"):
+            st.session_state.step = 1
+            st.session_state.data_1c["scelti_ids"] = []
+            st.rerun()
