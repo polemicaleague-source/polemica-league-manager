@@ -63,10 +63,14 @@ def _turni_coppa(squadre, seed=2026):
         ]
         turni.append({"nome_turno": "Turno Preliminare", "bye": bye_sq, "partite": prelim_match})
     else:
-        turni.append({"nome_turno": "Quarti di Finale", "bye": [], "partite": [
-            {"casa": partecipanti[i], "trasferta": partecipanti[i + 1], "gol_casa": None, "gol_trasferta": None, "giocata": False}
-            for i in range(0, len(partecipanti), 2)
-        ]})
+        turni.append({
+            "nome_turno": "Quarti di Finale",
+            "bye": [],
+            "partite": [
+                {"casa": partecipanti[i], "trasferta": partecipanti[i + 1], "gol_casa": None, "gol_trasferta": None, "giocata": False}
+                for i in range(0, len(partecipanti), 2)
+            ],
+        })
     return turni
 
 
@@ -130,10 +134,16 @@ def _giocatori_squadra_per_stats(sq, stato):
         by_id = {g["ID"]: g for g in pool_40}
         rosa = []
         if scheda_ag:
-            rosa.append({"Nome": scheda_ag["Nome"], "Ruolo": scheda_ag["Ruolo"]})
+            rosa.append({"ID": scheda_ag["ID"], "Nome": scheda_ag["Nome"], "Ruolo": scheda_ag["Ruolo"]})
         for gid in d_sr["scelti_ids"]:
             if gid in by_id:
-                rosa.append({"Nome": by_id[gid]["Nome"], "Ruolo": by_id[gid]["Ruolo"]})
+                rosa.append({"ID": by_id[gid]["ID"], "Nome": by_id[gid]["Nome"], "Ruolo": by_id[gid]["Ruolo"]})
+
+        conv_ids = st.session_state.get("convocati_ids", [])
+        if conv_ids:
+            filtrati = [g for g in rosa if g["ID"] in conv_ids]
+            if filtrati:
+                return filtrati
         if rosa:
             return rosa
     return stato["rose_rivali"].get(sq, [{"Nome": f"Giocatore {sq}", "Ruolo": "ATT"}])
@@ -278,61 +288,67 @@ def _avanza_campionato_e_playoff(stato, rng):
                 struttura["playoff_turni"].append({"nome_turno": nome_map.get(len(vincitori), "Playoff"), "partite": prossime})
 
 
-def simula_prossima_giornata(stato):
-    g_idx = stato["giornata_corrente"] - 1
-    rng = random.Random(202600 + stato["giornata_corrente"] * 17)
-    struttura = stato["struttura"]
-
-    if struttura["tipo"] == "coppa":
-        turni = struttura["turni"]
-        turno_attivo = next((t for t in turni if not all(m["giocata"] for m in t["partite"])), None)
-        if turno_attivo:
-            for m in turno_attivo["partite"]:
-                if not m["giocata"]:
-                    _simula_partita(m, stato, rng, consenti_pareggio=False)
-            _avanza_coppa_se_necessario(stato, rng)
-            stato["giornata_corrente"] += 1
-    else:
-        giornate = struttura["giornate"]
-        if g_idx < len(giornate):
-            for m in giornate[g_idx]:
-                if not m["giocata"]:
-                    _simula_partita(m, stato, rng, consenti_pareggio=True)
-            _avanza_campionato_e_playoff(stato, rng)
-            stato["giornata_corrente"] += 1
-        elif struttura.get("con_playoff"):
-            po_turni = struttura.get("playoff_turni", [])
-            turno_po = next((t for t in po_turni if not all(m["giocata"] for m in t["partite"])), None)
-            if turno_po:
-                for m in turno_po["partite"]:
-                    if not m["giocata"]:
-                        _simula_partita(m, stato, rng, consenti_pareggio=False)
-                _avanza_campionato_e_playoff(stato, rng)
-                stato["giornata_corrente"] += 1
-
-
-def _partite_prossima_giornata(stato):
+def _turno_attivo_e_partite(stato):
     g_idx = stato["giornata_corrente"] - 1
     struttura = stato["struttura"]
 
     if struttura["tipo"] == "coppa":
         for t in struttura["turni"]:
-            da_giocare = [m for m in t["partite"] if not m["giocata"]]
-            if da_giocare:
-                return t["nome_turno"], da_giocare
-        return "Torneo concluso", []
+            if not all(m["giocata"] for m in t["partite"]):
+                return t["nome_turno"], t["partite"], False
+        return "Torneo concluso", [], False
 
     giornate = struttura["giornate"]
     if g_idx < len(giornate):
-        return f"Giornata {stato['giornata_corrente']} (Girone)", giornate[g_idx]
+        return f"Giornata {stato['giornata_corrente']} (Girone)", giornate[g_idx], True
 
     if struttura.get("con_playoff"):
         for t in struttura.get("playoff_turni", []):
-            da_giocare = [m for m in t["partite"] if not m["giocata"]]
-            if da_giocare:
-                return t["nome_turno"], da_giocare
+            if not all(m["giocata"] for m in t["partite"]):
+                return t["nome_turno"], t["partite"], False
 
-    return "Torneo concluso", []
+    return "Torneo concluso", [], False
+
+
+def _controlla_avanzamento_turno(stato):
+    rng = random.Random(202600 + stato["giornata_corrente"] * 17)
+    struttura = stato["struttura"]
+    if struttura["tipo"] == "coppa":
+        turni = struttura["turni"]
+        turno_attivo = next((t for t in turni if not all(m["giocata"] for m in t["partite"])), None)
+        if turno_attivo and all(m["giocata"] for m in turno_attivo["partite"]):
+            _avanza_coppa_se_necessario(stato, rng)
+            stato["giornata_corrente"] += 1
+    else:
+        g_idx = stato["giornata_corrente"] - 1
+        giornate = struttura["giornate"]
+        if g_idx < len(giornate) and all(m["giocata"] for m in giornate[g_idx]):
+            _avanza_campionato_e_playoff(stato, rng)
+            stato["giornata_corrente"] += 1
+        elif struttura.get("con_playoff"):
+            po_turni = struttura.get("playoff_turni", [])
+            turno_po = next((t for t in po_turni if not all(m["giocata"] for m in t["partite"])), None)
+            if turno_po and all(m["giocata"] for m in turno_po["partite"]):
+                _avanza_campionato_e_playoff(stato, rng)
+                stato["giornata_corrente"] += 1
+
+
+def simula_altre_partite_turno(stato):
+    _, partite_turno, consenti_pareggio = _turno_attivo_e_partite(stato)
+    rng = random.Random(202600 + stato["giornata_corrente"] * 31)
+    for m in partite_turno:
+        if not m["giocata"] and stato["sq_utente"] not in (m["casa"], m["trasferta"]):
+            _simula_partita(m, stato, rng, consenti_pareggio=consenti_pareggio)
+    _controlla_avanzamento_turno(stato)
+
+
+def gioca_partita_utente(stato):
+    _, partite_turno, consenti_pareggio = _turno_attivo_e_partite(stato)
+    rng = random.Random(202600 + stato["giornata_corrente"] * 97)
+    for m in partite_turno:
+        if not m["giocata"] and stato["sq_utente"] in (m["casa"], m["trasferta"]):
+            _simula_partita(m, stato, rng, consenti_pareggio=consenti_pareggio)
+    _controlla_avanzamento_turno(stato)
 
 
 def _mostra_statistiche_individuali(stato):
@@ -385,9 +401,17 @@ def render_pre_partita_torneo(vai_a_step):
 
     st.markdown('<span class="step-badge">Pre-Partita · Torneo</span>', unsafe_allow_html=True)
     st.header(f"🏆 {stato['nome_torneo']}")
-    st.caption(f"Formula: {stato['formula']} · Squadre partecipanti: {len(stato['squadre'])} · Prossima tappa: Giornata {giornata_num}")
+    st.caption(f"Formula: {stato['formula']} · Squadre partecipanti: {len(stato['squadre'])} · Giornata {giornata_num}")
 
-    titolo_prossima, partite_prossime = _partite_prossima_giornata(stato)
+    titolo_turno, partite_turno, _ = _turno_attivo_e_partite(stato)
+    match_utente = next(
+        (m for m in partite_turno if not m["giocata"] and stato["sq_utente"] in (m["casa"], m["trasferta"])),
+        None,
+    )
+    altre_da_giocare = [
+        m for m in partite_turno if not m["giocata"] and stato["sq_utente"] not in (m["casa"], m["trasferta"])
+    ]
+    disp_confermata = st.session_state.get("disponibilita_confermata_turno") == (giornata_num, titolo_turno)
 
     if dalla_seconda:
         if stato["struttura"]["tipo"] == "coppa":
@@ -414,16 +438,17 @@ def render_pre_partita_torneo(vai_a_step):
 
         st.markdown("---")
 
-    st.markdown(f"### 🗓️ Partite della prossima giornata — {titolo_prossima}")
-    if partite_prossime:
+    st.markdown(f"### 🗓️ Partite in programma — {titolo_turno}")
+    if partite_turno:
         righe_match = []
-        for idx, m in enumerate(partite_prossime, start=1):
-            evidenzia = " ⭐" if stato["sq_utente"] in (m["casa"], m["trasferta"]) else ""
+        for idx, m in enumerate(partite_turno, start=1):
+            is_tua = stato["sq_utente"] in (m["casa"], m["trasferta"])
+            ris = f"{m['gol_casa']} - {m['gol_trasferta']}" if m["giocata"] else ("TUA GARA" if is_tua else "Da giocare")
             righe_match.append({
                 "#": idx,
                 "Casa": m["casa"],
-                "vs": "vs",
-                "Trasferta": m["trasferta"] + evidenzia,
+                "Esito": ris,
+                "Trasferta": m["trasferta"] + (" ⭐" if is_tua else ""),
             })
         st.dataframe(pd.DataFrame(righe_match), use_container_width=True, hide_index=True)
     else:
@@ -434,17 +459,44 @@ def render_pre_partita_torneo(vai_a_step):
         _mostra_statistiche_individuali(stato)
 
     st.markdown("")
-    c1, c2, c3 = st.columns([2, 1, 1])
-    with c1:
-        if partite_prossime and st.button(f"⚽ Simula {titolo_prossima}", type="primary"):
-            simula_prossima_giornata(stato)
+    if match_utente:
+        n_conv = len(st.session_state.get("convocati_ids", []))
+        if not disp_confermata:
+            st.info(
+                f"Prima di giocare la tua gara contro **{match_utente['trasferta'] if match_utente['casa'] == stato['sq_utente'] else match_utente['casa']}**, "
+                f"compila la scheda di disponibilità per scegliere i giocatori da portare."
+            )
+            if st.button("📋 Vai alla Scheda Disponibilità Pre-Partita →", type="primary"):
+                vai_a_step(8)
+        else:
+            st.success(f"Disponibilità confermata ({n_conv} giocatori convocati per la prossima partita).")
+            c_disp, c_altre, c_tua = st.columns([1.4, 1.3, 1.3])
+            with c_disp:
+                if st.button("📋 Modifica Disponibilità"):
+                    vai_a_step(8)
+            with c_altre:
+                if altre_da_giocare and st.button("⏩ Simula altre partite del turno"):
+                    simula_altre_partite_turno(stato)
+                    st.rerun()
+            with c_tua:
+                if st.button("⚽ Gioca / Registra la tua partita", type="primary"):
+                    gioca_partita_utente(stato)
+                    st.rerun()
+    elif altre_da_giocare:
+        if st.button("⏩ Simula partite del turno", type="primary"):
+            simula_altre_partite_turno(stato)
             st.rerun()
-    with c2:
+
+    st.markdown("")
+    c1, c2 = st.columns([1, 3])
+    with c1:
         if st.button("← Modifica Torneo"):
             vai_a_step(5)
-    with c3:
+    with c2:
         if st.button("🔄 Nuova RUN"):
             st.session_state.pop("torneo_live_key", None)
             st.session_state.pop("torneo_live", None)
+            st.session_state.pop("convocati_ids", None)
+            st.session_state.pop("disponibilita_confermata_turno", None)
             st.session_state.step = 1
             st.rerun()
