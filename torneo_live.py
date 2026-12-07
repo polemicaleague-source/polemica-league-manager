@@ -212,9 +212,18 @@ def _calcola_classifica(stato):
     return ordinata
 
 
+def _forza_effettiva_squadra(sq, stato):
+    base = stato["forza_map"].get(sq, 76)
+    if sq == stato["sq_utente"]:
+        bm = st.session_state.get("bonus_malus_pre_partita", {})
+        delta_forza = (bm.get("att", 0.0) + bm.get("dif", 0.0) + bm.get("ordine", 0.0)) * 0.8
+        return max(55.0, min(95.0, base + delta_forza))
+    return float(base)
+
+
 def _simula_partita(m, stato, rng, consenti_pareggio=True):
-    fc = stato["forza_map"].get(m["casa"], 76)
-    ft = stato["forza_map"].get(m["trasferta"], 76)
+    fc = _forza_effettiva_squadra(m["casa"], stato)
+    ft = _forza_effettiva_squadra(m["trasferta"], stato)
     diff = (fc - ft) / 12.0
 
     gc = max(0, int(round(rng.gauss(1.5 + diff, 1.1))))
@@ -460,19 +469,25 @@ def render_pre_partita_torneo(vai_a_step):
 
     st.markdown("")
     if match_utente:
-        n_conv = len(st.session_state.get("convocati_ids", []))
+        n_lista14 = len(st.session_state.get("lista_14_chiavi", []))
+        bm = st.session_state.get("bonus_malus_pre_partita", {})
+        avversaria = match_utente["trasferta"] if match_utente["casa"] == stato["sq_utente"] else match_utente["casa"]
+
         if not disp_confermata:
             st.info(
-                f"Prima di giocare la tua gara contro **{match_utente['trasferta'] if match_utente['casa'] == stato['sq_utente'] else match_utente['casa']}**, "
-                f"compila la scheda di disponibilità per scegliere i giocatori da portare."
+                f"Prima di giocare la tua gara contro **{avversaria}**, apri la scheda pre-partita per consultare il report "
+                f"sull'avversaria, gestire le disponibilità/il Presidente e comporre la lista da 14 elementi."
             )
-            if st.button("📋 Vai alla Scheda Disponibilità Pre-Partita →", type="primary"):
+            if st.button("📋 Vai a Recap Avversaria, Disponibilità & Lista 14 →", type="primary"):
                 vai_a_step(8)
         else:
-            st.success(f"Disponibilità confermata ({n_conv} giocatori convocati per la prossima partita).")
+            st.success(
+                f"Lista gara confermata ({n_lista14}/14 elementi) · "
+                f"Impatto gara: ATT {bm.get('att', 0.0):+.1f}, DIF {bm.get('dif', 0.0):+.1f}, Ordine {bm.get('ordine', 0.0):+.1f}."
+            )
             c_disp, c_altre, c_tua = st.columns([1.4, 1.3, 1.3])
             with c_disp:
-                if st.button("📋 Modifica Disponibilità"):
+                if st.button("📋 Modifica Disponibilità / Lista 14"):
                     vai_a_step(8)
             with c_altre:
                 if altre_da_giocare and st.button("⏩ Simula altre partite del turno"):
@@ -494,9 +509,17 @@ def render_pre_partita_torneo(vai_a_step):
             vai_a_step(5)
     with c2:
         if st.button("🔄 Nuova RUN"):
-            st.session_state.pop("torneo_live_key", None)
-            st.session_state.pop("torneo_live", None)
-            st.session_state.pop("convocati_ids", None)
-            st.session_state.pop("disponibilita_confermata_turno", None)
+            for k in [
+                "torneo_live_key",
+                "torneo_live",
+                "convocati_ids",
+                "lista_14_chiavi",
+                "staff_convocato_lista14",
+                "bonus_malus_pre_partita",
+                "disponibilita_confermata_turno",
+                "stato_disponibilita_turno",
+                "malcontento_giocatori",
+            ]:
+                st.session_state.pop(k, None)
             st.session_state.step = 1
             st.rerun()
