@@ -167,41 +167,41 @@ def _info_avversaria(avversaria, stato, staff_membri):
     }
 
 
+def _estrai_stato_iniziale_giocatore(g, rng):
+    if g["ID"] == 0:
+        return "Disponibile"
+    estrazione = rng.random()
+    if estrazione < 0.56:
+        return "Disponibile"
+    if estrazione < 0.70:
+        return "Infortunato"
+    if estrazione < 0.84:
+        return rng.choice(["Impegno lavorativo", "Impegno di famiglia"])
+    return "Non vuole venire"
+
+
 def _assicura_stato_disponibilita(rosa, chiave_turno):
     if "stato_disponibilita_turno" not in st.session_state:
         st.session_state.stato_disponibilita_turno = {}
     if "malcontento_giocatori" not in st.session_state:
         st.session_state.malcontento_giocatori = {}
 
-    if st.session_state.stato_disponibilita_turno.get("chiave") == chiave_turno:
-        mappa = st.session_state.stato_disponibilita_turno["mappa"]
-        # Garantisce almeno 2 giocatori "Non vuole venire" se ci sono abbastanza giocatori non-AG
-        candidati_non_ag = [g for g in rosa if g["ID"] != 0]
-        if len(candidati_non_ag) >= 2 and sum(1 for v in mappa.values() if v["stato"] == "Non vuole venire") == 0:
-            for g in candidati_non_ag[-2:]:
-                mappa[g["ID"]] = {"stato": "Non vuole venire", "parlato_presidente": None}
-        return mappa
-
     rng = random.Random(hash(chiave_turno) & 0xFFFFFFFF)
-    mappa = {}
-    for g in rosa:
-        if g["ID"] == 0:
-            mappa[g["ID"]] = {"stato": "Disponibile", "parlato_presidente": None}
-            continue
-        estrazione = rng.random()
-        if estrazione < 0.56:
-            stato_g = "Disponibile"
-        elif estrazione < 0.70:
-            stato_g = "Infortunato"
-        elif estrazione < 0.84:
-            stato_g = rng.choice(["Impegno lavorativo", "Impegno di famiglia"])
-        else:
-            stato_g = "Non vuole venire"
+    if st.session_state.stato_disponibilita_turno.get("chiave") == chiave_turno:
+        mappa = st.session_state.stato_disponibilita_turno.get("mappa", {})
+    else:
+        mappa = {}
 
-        mappa[g["ID"]] = {"stato": stato_g, "parlato_presidente": None}
+    for g in rosa:
+        gid = g["ID"]
+        if gid not in mappa or not isinstance(mappa[gid], dict):
+            mappa[gid] = {
+                "stato": _estrai_stato_iniziale_giocatore(g, rng),
+                "parlato_presidente": None,
+            }
 
     candidati_non_ag = [g for g in rosa if g["ID"] != 0]
-    if len(candidati_non_ag) >= 2 and sum(1 for v in mappa.values() if v["stato"] == "Non vuole venire") == 0:
+    if len(candidati_non_ag) >= 2 and sum(1 for v in mappa.values() if v.get("stato") == "Non vuole venire") == 0:
         for g in candidati_non_ag[-2:]:
             mappa[g["ID"]] = {"stato": "Non vuole venire", "parlato_presidente": None}
 
@@ -350,9 +350,9 @@ def render_disponibilita_pre_partita(vai_a_step):
 
     for g in rosa:
         gid = g["ID"]
-        info_g = mappa_disp[gid]
-        stato_corrente = info_g["stato"]
-        esito_pres = info_g["parlato_presidente"]
+        info_g = mappa_disp.get(gid) or {"stato": "Disponibile", "parlato_presidente": None}
+        stato_corrente = info_g.get("stato", "Disponibile")
+        esito_pres = info_g.get("parlato_presidente")
 
         if stato_corrente == "Non vuole venire":
             if esito_pres == "Convinto":
@@ -428,8 +428,11 @@ def render_disponibilita_pre_partita(vai_a_step):
     giocatori_convocabili = [
         g
         for g in rosa
-        if mappa_disp[g["ID"]]["stato"] == "Disponibile"
-        or (mappa_disp[g["ID"]]["stato"] == "Non vuole venire" and mappa_disp[g["ID"]]["parlato_presidente"] == "Convinto")
+        if (mappa_disp.get(g["ID"]) or {}).get("stato") == "Disponibile"
+        or (
+            (mappa_disp.get(g["ID"]) or {}).get("stato") == "Non vuole venire"
+            and (mappa_disp.get(g["ID"]) or {}).get("parlato_presidente") == "Convinto"
+        )
     ]
 
     opzioni_gioc = {
