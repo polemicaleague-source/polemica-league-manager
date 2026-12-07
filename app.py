@@ -1,5 +1,6 @@
 import streamlit as st
 from dati_regole import IDEE, MODULI, SPECIALITA, TATTICHE, calcola_stato_completo
+from disponibilita_pre_partita import render_disponibilita_pre_partita
 from riepilogo import render_riepilogo
 from step_squadra import render_step_squadra
 from step_torneo import render_step_torneo
@@ -61,15 +62,16 @@ def vai_a_step(n):
 mostra_banner_stadio()
 
 step_labels = {
-    1: "Step 1 di 7 · Identità, Modulo e Idea di gioco",
-    2: "Step 2 di 7 · Tattica, Specialità e Ruolo",
-    3: "Step 3 di 7 · Squadra, Rosa e Staff",
-    4: "Step 4 di 7 · Riepilogo Squadra",
-    5: "Step 5 di 7 · Setting del Torneo",
-    6: "Step 6 di 7 · Riepilogo Completo RUN",
-    7: "Step 7 di 7 · Pre-Partita & Torneo Live",
+    1: "Step 1 di 8 · Identità, Modulo e Idea di gioco",
+    2: "Step 2 di 8 · Tattica, Specialità e Ruolo",
+    3: "Step 3 di 8 · Squadra, Rosa e Staff",
+    4: "Step 4 di 8 · Riepilogo Squadra",
+    5: "Step 5 di 8 · Setting del Torneo",
+    6: "Step 6 di 8 · Riepilogo Completo RUN",
+    7: "Step 7 di 8 · Pre-Partita & Torneo Live",
+    8: "Step 8 di 8 · Disponibilità Pre-Partita",
 }
-st.progress(min(st.session_state.step, 7) / 7, text=step_labels[st.session_state.step])
+st.progress(min(st.session_state.step, 8) / 8, text=step_labels[st.session_state.step])
 
 if st.session_state.step == 1:
     st.markdown('<span class="step-badge">Identità & Stile Base</span>', unsafe_allow_html=True)
@@ -217,5 +219,8 @@ elif st.session_state.step == 5:
 elif st.session_state.step == 6:
     render_riepilogo(vai_a_step, solo_squadra=False)
 
-else:
+elif st.session_state.step == 7:
     render_pre_partita_torneo(vai_a_step)
+
+else:
+    render_disponibilita_pre_partita(vai_a_step)
