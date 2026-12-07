@@ -1,4 +1,5 @@
 import importlib
+import inspect
 import streamlit as st
 import dati_regole
 from disponibilita_pre_partita import render_disponibilita_pre_partita
@@ -20,21 +21,48 @@ def _carica_modulo(nome_modulo: str):
         return None
 
 
-def _trova_render_in_modulo(mod, prefissi: list[str], indice_fallback: int = 0):
-    if mod is None:
-        return None
-    for pref in prefissi:
-        fn = getattr(mod, pref, None)
-        if callable(fn):
-            return fn
-    candidati = [
-        getattr(mod, nome)
-        for nome in dir(mod)
-        if nome.startswith("render_") and callable(getattr(mod, nome))
-    ]
-    if candidati:
-        return candidati[min(indice_fallback, len(candidati) - 1)]
+def _trova_funzione_step(moduli: list, nomi_preferiti: list[str], indice_globale: int = 0):
+    for mod in moduli:
+        if mod is None:
+            continue
+        for nome in nomi_preferiti:
+            fn = getattr(mod, nome, None)
+            if callable(fn):
+                return fn
+
+    tutte_fn = []
+    for mod in moduli:
+        if mod is None:
+            continue
+        for attr in dir(mod):
+            if attr.startswith("_"):
+                continue
+            val = getattr(mod, attr)
+            if callable(val) and (
+                attr.startswith("render")
+                or attr.startswith("step_")
+                or attr.startswith("mostra_")
+            ):
+                tutte_fn.append(val)
+
+    if tutte_fn:
+        return tutte_fn[min(indice_globale, len(tutte_fn) - 1)]
     return None
+
+
+def _invoca_handler(fn, vai_a_step):
+    try:
+        sig = inspect.signature(fn)
+        params = [
+            p for p in sig.parameters.values()
+            if p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)
+        ]
+        if len(params) == 0:
+            fn()
+        else:
+            fn(vai_a_step)
+    except TypeError:
+        fn()
 
 
 mod_stile = _carica_modulo("stile")
@@ -42,21 +70,58 @@ mod_squadra = _carica_modulo("step_squadra")
 mod_torneo = _carica_modulo("step_torneo")
 mod_riepilogo = _carica_modulo("riepilogo")
 
-fn_step_1 = _trova_render_in_modulo(mod_stile, ["render_step_1_identita", "render_step_1"], 0)
-fn_step_2 = _trova_render_in_modulo(mod_stile, ["render_step_2_stile", "render_step_2"], 1)
-fn_step_3 = _trova_render_in_modulo(mod_stile, ["render_step_3_tattica_ruolo", "render_step_3"], 2)
-fn_step_4 = _trova_render_in_modulo(mod_squadra, ["render_step_4_squadra_rosa", "render_step_4"], 0)
-fn_step_5 = _trova_render_in_modulo(mod_torneo, ["render_step_5_torneo", "render_step_5"], 0)
-fn_step_6 = _trova_render_in_modulo(mod_riepilogo, ["render_step_6_riepilogo", "render_riepilogo", "render_step_6"], 0)
+fn_step_1 = _trova_funzione_step(
+    [mod_stile],
+    ["render_step_1_identita", "render_step_1", "step_1_identita", "render_identita"],
+    0,
+)
+fn_step_2 = _trova_funzione_step(
+    [mod_stile],
+    ["render_step_2_stile", "render_step_2", "step_2_stile", "render_stile"],
+    1,
+)
+fn_step_3 = _trova_funzione_step(
+    [mod_stile],
+    ["render_step_3_tattica_ruolo", "render_step_3", "step_3_tattica", "render_tattica"],
+    2,
+)
+fn_step_4 = _trova_funzione_step(
+    [mod_squadra],
+    ["render_step_4_squadra_rosa", "render_step_4", "step_4_squadra", "render_squadra"],
+    0,
+)
+fn_step_5 = _trova_funzione_step(
+    [mod_torneo],
+    ["render_step_5_torneo", "render_step_5", "step_5_torneo", "render_torneo"],
+    0,
+)
+fn_step_6 = _trova_funzione_step(
+    [mod_riepilogo, mod_torneo],
+    ["render_step_6_riepilogo", "render_riepilogo", "render_step_6", "step_6_riepilogo"],
+    0,
+)
 
+
+def _modulo_default_valido():
+    moduli_dict = getattr(dati_regole, "MODULI", None)
+    if isinstance(moduli_dict, dict) and moduli_dict:
+        for chiave_comune in ("3-2-1", "3-1-2", "2-3-1", "2-2-2"):
+            if chiave_comune in moduli_dict:
+                return chiave_comune
+        return next(iter(moduli_dict.keys()))
+    return "3-2-1"
+
+
+_mod_def = _modulo_default_valido()
 
 _FALLBACK_IDENTITA_STILE = {
     "nome": "Mister",
     "cognome": "Polemica",
     "stile": "Equilibrata",
+    "mod_label": _mod_def,
 }
 _FALLBACK_TATTICA_RUOLO = {
-    "modulo": "3-2-1",
+    "modulo": _mod_def,
     "stile_gioco": "Equilibrata",
     "ruolo_allenatore": "Mister",
 }
@@ -74,6 +139,16 @@ _FALLBACK_TORNEO = {
     "n_squadre": 8,
     "seed_rivali": 2026,
 }
+
+
+def _garantisci_mod_label_valido(d_is: dict):
+    moduli_dict = getattr(dati_regole, "MODULI", None)
+    curr = d_is.get("mod_label")
+    if isinstance(moduli_dict, dict) and moduli_dict:
+        if curr not in moduli_dict:
+            d_is["mod_label"] = _mod_def
+    elif not curr:
+        d_is["mod_label"] = _mod_def
 
 
 def _inizializza_sessione():
@@ -96,6 +171,9 @@ def _inizializza_sessione():
         st.session_state.data_squadra_rosa = dict(d_sr) if isinstance(d_sr, dict) else dict(_FALLBACK_SQUADRA_ROSA)
     if "data_torneo" not in st.session_state:
         st.session_state.data_torneo = dict(d_tor) if isinstance(d_tor, dict) else dict(_FALLBACK_TORNEO)
+
+    if isinstance(st.session_state.data_identita_stile, dict):
+        _garantisci_mod_label_valido(st.session_state.data_identita_stile)
 
 
 _inizializza_sessione()
@@ -202,11 +280,11 @@ _STEP_HANDLERS = {
 }
 
 if step_corrente >= 9:
-    render_partita_a_blocchi(vai_a_step)
+    _invoca_handler(render_partita_a_blocchi, vai_a_step)
 else:
     handler = _STEP_HANDLERS.get(step_corrente)
     if callable(handler):
-        handler(vai_a_step)
+        _invoca_handler(handler, vai_a_step)
     else:
         st.info(f"Step {step_corrente} non disponibile nel modulo corrente.")
         c1, c2 = st.columns(2)
