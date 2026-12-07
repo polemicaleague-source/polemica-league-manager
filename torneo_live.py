@@ -120,6 +120,7 @@ def inizializza_stato_torneo_live():
     }
     st.session_state.torneo_live_key = chiave_cfg
     st.session_state.torneo_live = stato
+    st.session_state.morale_overall = 70.0
     return stato
 
 
@@ -216,7 +217,8 @@ def _forza_effettiva_squadra(sq, stato):
     base = stato["forza_map"].get(sq, 76)
     if sq == stato["sq_utente"]:
         bm = st.session_state.get("bonus_malus_pre_partita", {})
-        delta_forza = (bm.get("att", 0.0) + bm.get("dif", 0.0) + bm.get("ordine", 0.0)) * 0.8
+        morale_diff = (float(st.session_state.get("morale_overall", 70.0)) - 70.0) * 0.12
+        delta_forza = (bm.get("att", 0.0) + bm.get("dif", 0.0) + bm.get("ordine", 0.0)) * 0.8 + morale_diff
         return max(55.0, min(95.0, base + delta_forza))
     return float(base)
 
@@ -351,15 +353,6 @@ def simula_altre_partite_turno(stato):
     _controlla_avanzamento_turno(stato)
 
 
-def gioca_partita_utente(stato):
-    _, partite_turno, consenti_pareggio = _turno_attivo_e_partite(stato)
-    rng = random.Random(202600 + stato["giornata_corrente"] * 97)
-    for m in partite_turno:
-        if not m["giocata"] and stato["sq_utente"] in (m["casa"], m["trasferta"]):
-            _simula_partita(m, stato, rng, consenti_pareggio=consenti_pareggio)
-    _controlla_avanzamento_turno(stato)
-
-
 def _mostra_statistiche_individuali(stato):
     st.markdown("### 📊 Statistiche Individuali")
     c_gol, c_ast = st.columns(2)
@@ -407,10 +400,14 @@ def render_pre_partita_torneo(vai_a_step):
     stato = inizializza_stato_torneo_live()
     giornata_num = stato["giornata_corrente"]
     dalla_seconda = giornata_num >= 2
+    morale_ov = float(st.session_state.get("morale_overall", 70.0))
 
     st.markdown('<span class="step-badge">Pre-Partita · Torneo</span>', unsafe_allow_html=True)
     st.header(f"🏆 {stato['nome_torneo']}")
-    st.caption(f"Formula: {stato['formula']} · Squadre partecipanti: {len(stato['squadre'])} · Giornata {giornata_num}")
+    st.caption(
+        f"Formula: {stato['formula']} · Squadre partecipanti: {len(stato['squadre'])} · "
+        f"Giornata {giornata_num} · Morale Overall: {morale_ov:.1f}"
+    )
 
     titolo_turno, partite_turno, _ = _turno_attivo_e_partite(stato)
     match_utente = next(
@@ -494,9 +491,8 @@ def render_pre_partita_torneo(vai_a_step):
                     simula_altre_partite_turno(stato)
                     st.rerun()
             with c_tua:
-                if st.button("⚽ Gioca / Registra la tua partita", type="primary"):
-                    gioca_partita_utente(stato)
-                    st.rerun()
+                if st.button("⚽ Vai alla Partita a Blocchi", type="primary"):
+                    vai_a_step(9)
     elif altre_da_giocare:
         if st.button("⏩ Simula partite del turno", type="primary"):
             simula_altre_partite_turno(stato)
@@ -519,6 +515,8 @@ def render_pre_partita_torneo(vai_a_step):
                 "disponibilita_confermata_turno",
                 "stato_disponibilita_turno",
                 "malcontento_giocatori",
+                "partita_blocchi_state",
+                "morale_overall",
             ]:
                 st.session_state.pop(k, None)
             st.session_state.step = 1
