@@ -13,40 +13,41 @@ st.set_page_config(
 )
 
 
-def _carica_funzione(nome_modulo: str, nome_funzione: str):
+def _carica_modulo(nome_modulo: str):
     try:
-        mod = importlib.import_module(nome_modulo)
-        fn = getattr(mod, nome_funzione, None)
+        return importlib.import_module(nome_modulo)
+    except Exception:
+        return None
+
+
+def _trova_render_in_modulo(mod, prefissi: list[str], indice_fallback: int = 0):
+    if mod is None:
+        return None
+    for pref in prefissi:
+        fn = getattr(mod, pref, None)
         if callable(fn):
             return fn
-    except ModuleNotFoundError:
-        pass
+    candidati = [
+        getattr(mod, nome)
+        for nome in dir(mod)
+        if nome.startswith("render_") and callable(getattr(mod, nome))
+    ]
+    if candidati:
+        return candidati[min(indice_fallback, len(candidati) - 1)]
     return None
 
 
-def _fallback_step(numero_step: int, vai_a_step):
-    st.warning(
-        f"Modulo per lo **Step {numero_step}** non trovato nel repository. "
-        "Puoi comunque passare direttamente al Torneo / Matchday."
-    )
-    c1, c2, c3 = st.columns(3)
-    with c1:
-        if st.button("← Step precedente", key=f"prev_{numero_step}"):
-            vai_a_step(max(1, numero_step - 1))
-    with c2:
-        if st.button("Step successivo →", key=f"next_{numero_step}"):
-            vai_a_step(min(9, numero_step + 1))
-    with c3:
-        if st.button("🏆 Vai al Torneo (Step 7)", type="primary", key=f"to_t_{numero_step}"):
-            vai_a_step(7)
+mod_stile = _carica_modulo("stile")
+mod_squadra = _carica_modulo("step_squadra")
+mod_torneo = _carica_modulo("step_torneo")
+mod_riepilogo = _carica_modulo("riepilogo")
 
-
-render_step_1_identita = _carica_funzione("step_identita", "render_step_1_identita")
-render_step_2_stile = _carica_funzione("step_identita", "render_step_2_stile")
-render_step_3_tattica_ruolo = _carica_funzione("step_tattica", "render_step_3_tattica_ruolo")
-render_step_4_squadra_rosa = _carica_funzione("step_squadra", "render_step_4_squadra_rosa")
-render_step_5_torneo = _carica_funzione("step_torneo", "render_step_5_torneo")
-render_step_6_riepilogo = _carica_funzione("step_torneo", "render_step_6_riepilogo")
+fn_step_1 = _trova_render_in_modulo(mod_stile, ["render_step_1_identita", "render_step_1"], 0)
+fn_step_2 = _trova_render_in_modulo(mod_stile, ["render_step_2_stile", "render_step_2"], 1)
+fn_step_3 = _trova_render_in_modulo(mod_stile, ["render_step_3_tattica_ruolo", "render_step_3"], 2)
+fn_step_4 = _trova_render_in_modulo(mod_squadra, ["render_step_4_squadra_rosa", "render_step_4"], 0)
+fn_step_5 = _trova_render_in_modulo(mod_torneo, ["render_step_5_torneo", "render_step_5"], 0)
+fn_step_6 = _trova_render_in_modulo(mod_riepilogo, ["render_step_6_riepilogo", "render_riepilogo", "render_step_6"], 0)
 
 
 _FALLBACK_IDENTITA_STILE = {
@@ -75,7 +76,7 @@ _FALLBACK_TORNEO = {
 }
 
 
-def _inizializza_sessione_sicura():
+def _inizializza_sessione():
     fn_esistente = getattr(dati_regole, "inizializza_sessione", None)
     if callable(fn_esistente):
         fn_esistente()
@@ -97,7 +98,7 @@ def _inizializza_sessione_sicura():
         st.session_state.data_torneo = dict(d_tor) if isinstance(d_tor, dict) else dict(_FALLBACK_TORNEO)
 
 
-_inizializza_sessione_sicura()
+_inizializza_sessione()
 
 
 def vai_a_step(nuovo_step: int):
@@ -190,12 +191,12 @@ st.progress(
 )
 
 _STEP_HANDLERS = {
-    1: render_step_1_identita,
-    2: render_step_2_stile,
-    3: render_step_3_tattica_ruolo,
-    4: render_step_4_squadra_rosa,
-    5: render_step_5_torneo,
-    6: render_step_6_riepilogo,
+    1: fn_step_1,
+    2: fn_step_2,
+    3: fn_step_3,
+    4: fn_step_4,
+    5: fn_step_5,
+    6: fn_step_6,
     7: render_pre_partita_torneo,
     8: render_disponibilita_pre_partita,
 }
@@ -207,4 +208,11 @@ else:
     if callable(handler):
         handler(vai_a_step)
     else:
-        _fallback_step(step_corrente, vai_a_step)
+        st.info(f"Step {step_corrente} non disponibile nel modulo corrente.")
+        c1, c2 = st.columns(2)
+        with c1:
+            if st.button("← Indietro"):
+                vai_a_step(max(1, step_corrente - 1))
+        with c2:
+            if st.button("Vai al Torneo →", type="primary"):
+                vai_a_step(7)
