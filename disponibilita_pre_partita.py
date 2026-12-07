@@ -2,6 +2,7 @@ import random
 import pandas as pd
 import streamlit as st
 from dati_regole import ORDINE_RUOLI, calcola_stato_completo, genera_pool_40
+from motore_partita import carta_giocatore_deterministica, descrivi_beneficio_carta, ottieni_tratto_giocatore
 from step_torneo import ottieni_rivali_configurati
 
 
@@ -52,6 +53,10 @@ def _assicura_rosa_e_staff_completi():
     for gid in scelti_ids:
         if gid in by_id:
             rosa.append(dict(by_id[gid]))
+
+    for g in rosa:
+        g["Tratto"] = ottieni_tratto_giocatore(g)
+        g["Carta"] = carta_giocatore_deterministica(g)
 
     rosa.sort(key=lambda g: (0 if g["ID"] == 0 else 1, ORDINE_RUOLI.get(g["Ruolo"], 9), -g["OVR"]))
 
@@ -215,7 +220,6 @@ def _assicura_stato_disponibilita(rosa, chiave_turno):
                 mappa[g["ID"]]["parlato_presidente"] = None
             indisp_attuali = [g for g in non_ag if mappa[g["ID"]]["stato"] in indisp_labels]
 
-        # Assicura che non siano tutti infortunati: almeno uno abbia un impegno
         if not any(mappa[g["ID"]]["stato"] in impegni_labels for g in indisp_attuali):
             sostituto = next((g for g in non_ag if mappa[g["ID"]]["stato"] == "Infortunato"), indisp_attuali[0])
             mappa[sostituto["ID"]]["stato"] = rng.choice(impegni_labels)
@@ -323,6 +327,14 @@ def render_disponibilita_pre_partita(vai_a_step):
     mappa_disp = _assicura_stato_disponibilita(rosa, chiave_turno)
     log_turno = st.session_state.log_impatti_pre_partita.setdefault(chiave_turno, [])
 
+    # Notifica evidente dell'ultimo intervento del Presidente
+    ultima_notif = st.session_state.get("ultima_notifica_presidente")
+    if ultima_notif and ultima_notif.get("chiave") == chiave_turno:
+        if ultima_notif["tipo"] == "convinto":
+            st.success(f"🔔 **Esito Presidente:** {ultima_notif['testo']}")
+        else:
+            st.warning(f"🔔 **Esito Presidente:** {ultima_notif['testo']}")
+
     info_avv = _info_avversaria(avversaria, stato, staff_membri)
     liv = info_avv["livello_report"]
 
@@ -373,7 +385,7 @@ def render_disponibilita_pre_partita(vai_a_step):
 
     st.markdown("---")
 
-    st.markdown("### 📋 Disponibilità della Rosa & Intervento del Presidente")
+    st.markdown("### 📋 Disponibilità della Rosa, Carta in Dote & Intervento del Presidente")
     st.caption(
         "• **Non possono venire** (Infortunato, Impegno lavorativo o Impegno di famiglia): nessuna azione possibile, restano fuori.\n"
         "• **Non vuole venire**: il Presidente può provare a convincerlo in base a criterio (Skill Presidente, OVR e malcontento)."
@@ -390,6 +402,7 @@ def render_disponibilita_pre_partita(vai_a_step):
         stato_corrente = info_g.get("stato", "Disponibile")
         esito_pres = info_g.get("parlato_presidente")
         malc = st.session_state.malcontento_giocatori.get(gid, 0)
+        carta_g = g["Carta"]
 
         if stato_corrente == "Non vuole venire":
             if esito_pres == "Convinto":
@@ -425,7 +438,8 @@ def render_disponibilita_pre_partita(vai_a_step):
                 "Ruolo": g["Ruolo"],
                 "Nome": g["Nome"],
                 "OVR": g["OVR"],
-                "Stamina": g["Stamina"],
+                "Tratto": g["Tratto"],
+                "Carta in Dote": f"{carta_g['titolo']} ({carta_g['rarita']} · P{carta_g['potenza']})",
                 "Stato": stato_effettivo,
                 "Convocabile": "✅ Sì" if convocabile else "❌ No",
                 "Malcontento": f"🔥 {malc}" if malc > 0 else "—",
@@ -461,6 +475,8 @@ def render_disponibilita_pre_partita(vai_a_step):
                             f"CONVINTI · {g['Nome']} (OVR {g['OVR']}) si è fatto convincere da {nome_pres}: "
                             f"ora è convocabile, ma la squadra subisce -1.2 Ordine per aver supplicato il rientro."
                         )
+                        st.session_state.ultima_notifica_presidente = {"chiave": chiave_turno, "tipo": "convinto", "testo": msg}
+                        st.toast(msg)
                     else:
                         mappa_disp[g["ID"]]["parlato_presidente"] = "Rifiuta"
                         if g["OVR"] >= 78:
@@ -474,6 +490,8 @@ def render_disponibilita_pre_partita(vai_a_step):
                             msg = (
                                 f"RIFIUTO · {g['Nome']} (OVR {g['OVR']}) ha rifiutato: resta fuori (+0.5 Ordine di gruppo)."
                             )
+                        st.session_state.ultima_notifica_presidente = {"chiave": chiave_turno, "tipo": "rifiuto", "testo": msg}
+                        st.toast(msg)
                     log_turno.append(msg)
                     st.rerun()
     else:
@@ -482,7 +500,7 @@ def render_disponibilita_pre_partita(vai_a_step):
     st.markdown("---")
 
     st.markdown("### 🎯 Lista Gara (Massimo 14 elementi tra Giocatori e Staff)")
-    st.caption("Puoi portare fino a 14 elementi in totale combinando giocatori disponibili/convinti e membri dello staff.")
+    st.caption("Ogni giocatore convocato porta in dote la sua carta deterministica (legata a tratto, OVR e rarità).")
 
     giocatori_convocabili = [
         g
@@ -495,7 +513,7 @@ def render_disponibilita_pre_partita(vai_a_step):
     ]
 
     opzioni_gioc = {
-        f"[GIOC] [{g['Ruolo']}] {g['Nome']} — OVR {g['OVR']} · Stam {g['Stamina']}": f"gioc_{g['ID']}"
+        f"[GIOC] [{g['Ruolo']}] {g['Nome']} — OVR {g['OVR']} · Carta: {g['Carta']['titolo']} ({g['Carta']['rarita']} P{g['Carta']['potenza']})": f"gioc_{g['ID']}"
         for g in giocatori_convocabili
     }
     opzioni_staff = {
@@ -538,6 +556,11 @@ def render_disponibilita_pre_partita(vai_a_step):
         f"**Elementi in lista gara: {len(chiavi_combinate)} / 14** "
         f"({len(gioc_conv_finali)} giocatori + {len(staff_conv_finali)} staff)"
     )
+
+    if gioc_conv_finali:
+        with st.expander("🃏 Carte portate in dote dai giocatori in lista (anteprima benefici)", expanded=False):
+            for g in gioc_conv_finali:
+                st.write(f"• **{g['Nome']}** ({g['Ruolo']} · Tratto *{g['Tratto']}*): {descrivi_beneficio_carta(g['Carta'])}")
 
     bm = _calcola_bonus_malus_lista14(
         gioc_conv_finali,
