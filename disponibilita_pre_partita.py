@@ -173,7 +173,7 @@ def _estrai_stato_iniziale_giocatore(g, rng):
     estrazione = rng.random()
     if estrazione < 0.48:
         return "Disponibile"
-    if estrazione < 0.65:
+    if estrazione < 0.60:
         return "Infortunato"
     if estrazione < 0.82:
         return rng.choice(["Impegno lavorativo", "Impegno di famiglia"])
@@ -203,14 +203,23 @@ def _assicura_stato_disponibilita(rosa, chiave_turno):
                 "tentativi_presidente": 0,
             }
 
-    # Garantisce presenza equilibrata di indisponibili ("non possono venire") e riluttanti ("Non vuole venire")
     non_ag = [g for g in rosa if g["ID"] != 0]
+    impegni_labels = ("Impegno lavorativo", "Impegno di famiglia")
+    indisp_labels = ("Infortunato",) + impegni_labels
+
     if len(non_ag) >= 4:
-        indisp_attuali = [g for g in non_ag if mappa[g["ID"]]["stato"] in ("Infortunato", "Impegno lavorativo", "Impegno di famiglia")]
+        indisp_attuali = [g for g in non_ag if mappa[g["ID"]]["stato"] in indisp_labels]
         if len(indisp_attuali) < 2:
             for idx, g in enumerate(non_ag[:2]):
-                mappa[g["ID"]]["stato"] = "Infortunato" if idx == 0 else "Impegno lavorativo"
+                mappa[g["ID"]]["stato"] = "Infortunato" if idx == 0 else rng.choice(impegni_labels)
                 mappa[g["ID"]]["parlato_presidente"] = None
+            indisp_attuali = [g for g in non_ag if mappa[g["ID"]]["stato"] in indisp_labels]
+
+        # Assicura che non siano tutti infortunati: almeno uno abbia un impegno
+        if not any(mappa[g["ID"]]["stato"] in impegni_labels for g in indisp_attuali):
+            sostituto = next((g for g in non_ag if mappa[g["ID"]]["stato"] == "Infortunato"), indisp_attuali[0])
+            mappa[sostituto["ID"]]["stato"] = rng.choice(impegni_labels)
+            mappa[sostituto["ID"]]["parlato_presidente"] = None
 
         riluttanti_attuali = [g for g in non_ag if mappa[g["ID"]]["stato"] == "Non vuole venire"]
         if len(riluttanti_attuali) < 2:
@@ -227,8 +236,6 @@ def _assicura_stato_disponibilita(rosa, chiave_turno):
 
 
 def _probabilita_convincimento_presidente(giocatore, skill_pres, malcontento):
-    # Criterio: più è alta la skill del presidente, più è facile convincere;
-    # giocatori con OVR alto (>=78) o già malcontenti sono più difficili da convincere.
     base = 0.25 + (skill_pres - 60) * 0.012
     pen_ovr = -0.14 if giocatore["OVR"] >= 79 else (-0.07 if giocatore["OVR"] >= 75 else 0.0)
     pen_malc = -0.10 * malcontento
@@ -316,7 +323,6 @@ def render_disponibilita_pre_partita(vai_a_step):
     mappa_disp = _assicura_stato_disponibilita(rosa, chiave_turno)
     log_turno = st.session_state.log_impatti_pre_partita.setdefault(chiave_turno, [])
 
-    # 1. RECAP AVVERSARIA CON EVIDENZA DI CIÒ CHE È SBLOCCATO O BLOCCATO
     info_avv = _info_avversaria(avversaria, stato, staff_membri)
     liv = info_avv["livello_report"]
 
@@ -367,10 +373,9 @@ def render_disponibilita_pre_partita(vai_a_step):
 
     st.markdown("---")
 
-    # 2. DISPONIBILITÀ ROSA + INTERVENTO DEL PRESIDENTE
     st.markdown("### 📋 Disponibilità della Rosa & Intervento del Presidente")
     st.caption(
-        "• **Non possono venire** (Infortunato, Impegno lavorativo/famiglia): nessuna azione possibile, restano fuori.\n"
+        "• **Non possono venire** (Infortunato, Impegno lavorativo o Impegno di famiglia): nessuna azione possibile, restano fuori.\n"
         "• **Non vuole venire**: il Presidente può provare a convincerlo in base a criterio (Skill Presidente, OVR e malcontento)."
     )
 
@@ -476,7 +481,6 @@ def render_disponibilita_pre_partita(vai_a_step):
 
     st.markdown("---")
 
-    # 3. CONVOCAZIONE FINALE DA 14 ELEMENTI (GIOCATORI + STAFF)
     st.markdown("### 🎯 Lista Gara (Massimo 14 elementi tra Giocatori e Staff)")
     st.caption("Puoi portare fino a 14 elementi in totale combinando giocatori disponibili/convinti e membri dello staff.")
 
@@ -547,7 +551,6 @@ def render_disponibilita_pre_partita(vai_a_step):
     m3.metric("Bonus/Malus Ordine", f"{bm['ordine']:+.1f}")
     m4.metric("Delta Consumo/Az", f"{bm['consumo']:+.2f}")
 
-    # 4. EVIDENZA CHIARA DI TUTTI GLI IMPATTI E CAMBIAMENTI
     st.markdown("#### ⚡ Evidenza Impatti e Cambiamenti")
     tutti_impatti = list(log_turno) + bm["dettagli"]
     if tutti_impatti:
