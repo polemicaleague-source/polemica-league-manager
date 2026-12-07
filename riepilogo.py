@@ -136,15 +136,17 @@ def render_riepilogo(vai_a_step, solo_squadra=False):
             if st.button("Prosegui al Setting del Torneo →", type="primary"):
                 vai_a_step(5)
     else:
-        c_b1, c_b2, c_b3 = st.columns([1, 1, 2])
+        c_start, c_b1, c_b2 = st.columns([2, 1, 1])
+        with c_start:
+            if st.button("⚽ Avvia Torneo (Pre-Partita) →", type="primary"):
+                vai_a_step(7)
         with c_b1:
             if st.button("← Modifica Torneo"):
                 vai_a_step(5)
         with c_b2:
-            if st.button("Rivedi Squadra"):
-                vai_a_step(4)
-        with c_b3:
             if st.button("🔄 Avvia una nuova RUN da capo"):
+                st.session_state.pop("torneo_live_key", None)
+                st.session_state.pop("torneo_live", None)
                 st.session_state.step = 1
                 st.session_state.data_squadra_rosa["scelti_ids"] = []
                 st.rerun()
