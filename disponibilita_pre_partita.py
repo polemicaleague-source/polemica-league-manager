@@ -5,20 +5,51 @@ from dati_regole import ORDINE_RUOLI, calcola_stato_completo, genera_pool_40
 from step_torneo import ottieni_rivali_configurati
 
 
-def _ottieni_rosa_e_staff_utente():
+def _assicura_rosa_e_staff_completi():
     d_is = st.session_state.data_identita_stile
     d_tr = st.session_state.data_tattica_ruolo
     d_sr = st.session_state.data_squadra_rosa
 
     _, is_gioc_all, _, _, scheda_ag = calcola_stato_completo(d_is, d_tr)
     nome_puro = f"{d_is['nome']} {d_is['cognome']}".strip()
-    pool_40 = genera_pool_40(escludi_nome=nome_puro if is_gioc_all else "", seed=int(d_sr["seed_pool"]))
+    pool_40 = genera_pool_40(
+        escludi_nome=nome_puro if is_gioc_all else "",
+        seed=int(d_sr.get("seed_pool", 2026)),
+    )
     by_id = {g["ID"]: g for g in pool_40}
+
+    posti_rosa = 19 if is_gioc_all else 20
+    scelti_ids = [gid for gid in d_sr.get("scelti_ids", []) if gid in by_id][:posti_rosa]
+    if len(scelti_ids) < posti_rosa:
+        mancanti = posti_rosa - len(scelti_ids)
+        rimasti_ovr = sorted(
+            [g for g in pool_40 if g["ID"] not in scelti_ids],
+            key=lambda x: x["OVR"],
+            reverse=True,
+        )[:mancanti]
+        scelti_ids.extend([g["ID"] for g in rimasti_ovr])
+        d_sr["scelti_ids"] = scelti_ids
+
+    restanti_staff = sorted(
+        [g for g in pool_40 if g["ID"] not in scelti_ids],
+        key=lambda x: x["Skill Staff"],
+        reverse=True,
+    )
+    usati_staff = set()
+    for chiave_ruolo in ["vice_id", "pres_id", "resp_id"]:
+        curr = d_sr.get(chiave_ruolo)
+        if curr in by_id and curr not in scelti_ids and curr not in usati_staff:
+            usati_staff.add(curr)
+        else:
+            candidato = next((g["ID"] for g in restanti_staff if g["ID"] not in usati_staff), None)
+            d_sr[chiave_ruolo] = candidato
+            if candidato is not None:
+                usati_staff.add(candidato)
 
     rosa = []
     if scheda_ag:
         rosa.append(dict(scheda_ag))
-    for gid in d_sr["scelti_ids"]:
+    for gid in scelti_ids:
         if gid in by_id:
             rosa.append(dict(by_id[gid]))
 
@@ -73,7 +104,6 @@ def _trova_prossima_partita_utente(stato):
 
 
 def _info_avversaria(avversaria, stato, staff_membri):
-    d_sr = st.session_state.data_squadra_rosa
     d_tor = st.session_state.data_torneo
     rivali = ottieni_rivali_configurati(d_tor, stato["sq_utente"])
     riv_map = {r["Squadra"]: r for r in rivali}
@@ -90,7 +120,6 @@ def _info_avversaria(avversaria, stato, staff_membri):
         },
     )
 
-    # Partite già giocate dall'avversaria nel torneo
     partite_precedenti = []
     if stato["struttura"]["tipo"] == "coppa":
         for t in stato["struttura"]["turni"]:
@@ -103,7 +132,6 @@ def _info_avversaria(avversaria, stato, staff_membri):
                 if m["giocata"] and avversaria in (m["casa"], m["trasferta"]):
                     partite_precedenti.append(f"G{idx_g}: {m['casa']} {m['gol_casa']}-{m['gol_trasferta']} {m['trasferta']}")
 
-    # Posizione in classifica se campionato
     posizione_txt = "Tabellone Coppa"
     if stato["struttura"]["tipo"] != "coppa":
         from torneo_live import _calcola_classifica
@@ -146,7 +174,13 @@ def _assicura_stato_disponibilita(rosa, chiave_turno):
         st.session_state.malcontento_giocatori = {}
 
     if st.session_state.stato_disponibilita_turno.get("chiave") == chiave_turno:
-        return st.session_state.stato_disponibilita_turno["mappa"]
+        mappa = st.session_state.stato_disponibilita_turno["mappa"]
+        # Garantisce almeno 2 giocatori "Non vuole venire" se ci sono abbastanza giocatori non-AG
+        candidati_non_ag = [g for g in rosa if g["ID"] != 0]
+        if len(candidati_non_ag) >= 2 and sum(1 for v in mappa.values() if v["stato"] == "Non vuole venire") == 0:
+            for g in candidati_non_ag[-2:]:
+                mappa[g["ID"]] = {"stato": "Non vuole venire", "parlato_presidente": None}
+        return mappa
 
     rng = random.Random(hash(chiave_turno) & 0xFFFFFFFF)
     mappa = {}
@@ -155,29 +189,33 @@ def _assicura_stato_disponibilita(rosa, chiave_turno):
             mappa[g["ID"]] = {"stato": "Disponibile", "parlato_presidente": None}
             continue
         estrazione = rng.random()
-        if estrazione < 0.62:
+        if estrazione < 0.56:
             stato_g = "Disponibile"
-        elif estrazione < 0.76:
+        elif estrazione < 0.70:
             stato_g = "Infortunato"
-        elif estrazione < 0.88:
+        elif estrazione < 0.84:
             stato_g = rng.choice(["Impegno lavorativo", "Impegno di famiglia"])
         else:
             stato_g = "Non vuole venire"
 
         mappa[g["ID"]] = {"stato": stato_g, "parlato_presidente": None}
 
+    candidati_non_ag = [g for g in rosa if g["ID"] != 0]
+    if len(candidati_non_ag) >= 2 and sum(1 for v in mappa.values() if v["stato"] == "Non vuole venire") == 0:
+        for g in candidati_non_ag[-2:]:
+            mappa[g["ID"]] = {"stato": "Non vuole venire", "parlato_presidente": None}
+
     st.session_state.stato_disponibilita_turno = {"chiave": chiave_turno, "mappa": mappa}
     return mappa
 
 
-def _calcola_bonus_malus_lista14(giocatori_convocati, staff_convocati, mappa_disp, stato_presidente_effetti):
+def _calcola_bonus_malus_lista14(giocatori_convocati, staff_convocati, stato_presidente_effetti):
     bonus_att = 0.0
     bonus_dif = 0.0
     bonus_ordine = 0.0
     delta_consumo = 0.0
     note = []
 
-    # Impatto giocatori convocati
     if giocatori_convocati:
         media_ovr = sum(g["OVR"] for g in giocatori_convocati) / len(giocatori_convocati)
         if media_ovr >= 78.5:
@@ -188,7 +226,6 @@ def _calcola_bonus_malus_lista14(giocatori_convocati, staff_convocati, mappa_dis
             bonus_ordine -= 0.5
             note.append(f"Rosa convocata giovane/leggera ({media_ovr:.1f} OVR): -0.5 Ordine.")
 
-    # Impatto staff portato nella lista dei 14
     for s in staff_convocati:
         ruolo_s = s["Ruolo Staff"]
         skill_s = s["Skill Staff"]
@@ -199,13 +236,12 @@ def _calcola_bonus_malus_lista14(giocatori_convocati, staff_convocati, mappa_dis
             note.append(f"Vice-allenatore ({s['Nome']}) in lista: +{1.0 + extra_skill:.1f} Ordine, -0.02 consumo/az.")
         elif ruolo_s == "Presidente":
             bonus_ordine += round(0.5 + extra_skill, 1)
-            note.append(f"Presidente ({s['Nome']}) in lista: +{0.5 + extra_skill:.1f} Ordine (presenza dirigenziale).")
+            note.append(f"Presidente ({s['Nome']}) in lista: +{0.5 + extra_skill:.1f} Ordine.")
         elif ruolo_s == "Responsabile":
             bonus_dif += round(0.5 + extra_skill, 1)
             delta_consumo -= 0.02
             note.append(f"Responsabile ({s['Nome']}) in lista: +{0.5 + extra_skill:.1f} DIF, -0.02 consumo/az.")
 
-    # Impatto delle azioni del presidente sui riluttanti
     convinti = stato_presidente_effetti.get("convinti", 0)
     rifiuti = stato_presidente_effetti.get("rifiuti", 0)
     if convinti > 0:
@@ -237,7 +273,7 @@ def render_disponibilita_pre_partita(vai_a_step):
 
     st.markdown('<span class="step-badge">Pre-Partita · Recap, Disponibilità & Lista 14</span>', unsafe_allow_html=True)
     titolo_turno, match_utente = _trova_prossima_partita_utente(stato)
-    rosa, staff_membri = _ottieni_rosa_e_staff_utente()
+    rosa, staff_membri = _assicura_rosa_e_staff_completi()
 
     if not match_utente:
         st.info("La tua squadra non ha una partita in programma in questo momento. Torna alla schermata del torneo.")
@@ -249,24 +285,25 @@ def render_disponibilita_pre_partita(vai_a_step):
     chiave_turno = (stato["nome_torneo"], stato["giornata_corrente"], titolo_turno, avversaria)
     mappa_disp = _assicura_stato_disponibilita(rosa, chiave_turno)
 
-    # 1. RECAP AVVERSARIA BASATO SULLO STAFF
+    # 1. RECAP AVVERSARIA CON EVIDENZA DI CIÒ CHE È SBLOCCATO O BLOCCATO
     info_avv = _info_avversaria(avversaria, stato, staff_membri)
     liv = info_avv["livello_report"]
 
     st.header(f"🔍 Recap Avversaria — {avversaria}")
     st.caption(
         f"{stato['nome_torneo']} · {titolo_turno} · "
-        f"Affidabilità report Staff: Skill media {info_avv['skill_media']} (max {info_avv['skill_max']}) — Livello intelligence {liv}/3"
+        f"Staff attuale (rinuncia a giocatori in rosa): Skill media {info_avv['skill_media']} (max {info_avv['skill_max']}) · "
+        f"Livello report sbloccato: {liv}/3"
     )
 
-    c_r1, c_r2 = st.columns([1.4, 1])
+    c_r1, c_r2 = st.columns([1.25, 1.25])
     with c_r1:
         st.markdown(
             f'<div class="club-card">'
-            f'<div class="club-role-label">Scheda Avversaria</div>'
-            f'<strong>Squadra:</strong> {avversaria}<br>'
+            f'<div class="club-role-label">Dati Base (Sempre Visibili)</div>'
+            f'<strong>Avversaria:</strong> {avversaria}<br>'
             f'<strong>Posizione / Stato:</strong> {info_avv["posizione_txt"]}<br>'
-            f'<strong>Partite giocate finora:</strong> {len(info_avv["partite_precedenti"])}'
+            f'<strong>Partite giocate:</strong> {len(info_avv["partite_precedenti"])}'
             f'</div>',
             unsafe_allow_html=True,
         )
@@ -278,32 +315,32 @@ def render_disponibilita_pre_partita(vai_a_step):
             st.caption("Nessuna partita precedente disputata in questo torneo.")
 
     with c_r2:
-        st.markdown("**Dati raccolti dal tuo Staff tecnico/dirigenziale:**")
+        st.markdown("**Intelligence dello Staff (cosa vedi e cosa è bloccato):**")
         if liv >= 1:
-            st.write(f"• **Modulo & Stile:** `{info_avv['dati_riv']['Modulo']}` · {info_avv['dati_riv']['Stile']}")
+            st.write(f"✅ **Modulo & Stile:** `{info_avv['dati_riv']['Modulo']}` · {info_avv['dati_riv']['Stile']}")
         else:
-            st.caption("• Modulo e stile non ancora decifrati (serve Staff con Skill media ≥ 65).")
+            st.write(f"🔒 **Modulo & Stile:** *Non visibile* — serve Staff con Skill media ≥ **65** (attuale: {info_avv['skill_media']})")
 
         if liv >= 2:
             st.write(
-                f"• **Valori stimati:** Forza Rosa **{info_avv['dati_riv']['Forza Rosa']}** · "
+                f"✅ **Forza & Valori:** Forza Rosa **{info_avv['dati_riv']['Forza Rosa']}** · "
                 f"ATT `{info_avv['dati_riv']['ATT']}` / DIF `{info_avv['dati_riv']['DIF']}` / Ordine `{info_avv['dati_riv']['Ordine']}`"
             )
         else:
-            st.caption("• Stima forza e valori non sbloccati (serve Staff con Skill media ≥ 75).")
+            st.write(f"🔒 **Forza & Valori stimati:** *Non visibile* — serve Staff con Skill media ≥ **75** (attuale: {info_avv['skill_media']})")
 
         if liv >= 3:
-            st.write(f"• **Giocatori chiave osservati:** {', '.join(info_avv['top_giocatori'])}")
+            st.write(f"✅ **Giocatori chiave osservati:** {', '.join(info_avv['top_giocatori'])}")
         else:
-            st.caption("• Dettaglio giocatori chiave non sbloccato (serve Staff con Skill media ≥ 84).")
+            st.write(f"🔒 **Giocatori chiave avversari:** *Non visibile* — serve Staff con Skill media ≥ **84** (attuale: {info_avv['skill_media']})")
 
     st.markdown("---")
 
-    # 2. STATO DISPONIBILITÀ ROSA + INTERVENTO DEL PRESIDENTE
+    # 2. DISPONIBILITÀ ROSA + INTERVENTO DEL PRESIDENTE
     st.markdown("### 📋 Disponibilità della Rosa & Intervento del Presidente")
     st.caption(
-        "Alcuni giocatori sono infortunati o hanno impegni; su chi non vuole venire può parlare il Presidente "
-        "(se si lascia convincere avrai un malus per aver supplicato il rientro; se rifiuta, la squadra si compatta ma perdi un giocatore forte che può chiedere la cessione)."
+        "Ogni giocatore può essere Disponibile, Infortunato, avere Impegni (lavoro/famiglia) oppure Non voler venire. "
+        "Su chi non vuole venire può intervenire il Presidente."
     )
 
     convinti_count = 0
@@ -327,14 +364,14 @@ def render_disponibilita_pre_partita(vai_a_step):
                 convocabile = False
                 rifiuti_count += 1
             else:
-                stato_effettivo = "Non vuole venire (Serve Presidente)"
+                stato_effettivo = "Non vuole venire"
                 convocabile = False
                 riluttanti_da_gestire.append(g)
         elif stato_corrente == "Disponibile":
             stato_effettivo = "Disponibile"
             convocabile = True
         else:
-            stato_effettivo = f"Indisponibile ({stato_corrente})"
+            stato_effettivo = stato_corrente
             convocabile = False
 
         malc = st.session_state.malcontento_giocatori.get(gid, 0)
@@ -345,7 +382,7 @@ def render_disponibilita_pre_partita(vai_a_step):
                 "Nome": g["Nome"],
                 "OVR": g["OVR"],
                 "Stamina": g["Stamina"],
-                "Disponibilità": stato_effettivo,
+                "Stato": stato_effettivo,
                 "Convocabile": "✅ Sì" if convocabile else "❌ No",
                 "Malcontento": f"🔥 {malc}" if malc > 0 else "—",
             }
@@ -354,8 +391,8 @@ def render_disponibilita_pre_partita(vai_a_step):
     st.dataframe(pd.DataFrame(righe_disp), use_container_width=True, hide_index=True)
 
     presidente_membro = next((s for s in staff_membri if s["Ruolo Staff"] == "Presidente"), None)
+    st.markdown("#### 🗣️ Intervento del Presidente sui giocatori che non vogliono venire")
     if riluttanti_da_gestire:
-        st.markdown("#### 🗣️ Giocatori che non vogliono venire — Parla il Presidente")
         skill_pres = presidente_membro["Skill Staff"] if presidente_membro else 65
         for g in riluttanti_da_gestire:
             col_info, col_act = st.columns([3, 1.4])
@@ -365,26 +402,28 @@ def render_disponibilita_pre_partita(vai_a_step):
                     f"Presidente: *{presidente_membro['Nome'] if presidente_membro else 'Dirigenza'}* (Skill {skill_pres})"
                 )
             with col_act:
-                if st.button("🤝 Manda il Presidente a parlare", key=f"pres_talk_{g['ID']}"):
+                if st.button("🤝 Fai parlare il Presidente", key=f"pres_talk_{g['ID']}"):
                     rng_p = random.Random(hash((chiave_turno, g["ID"], skill_pres)) & 0xFFFFFFFF)
                     prob_conv = min(0.85, max(0.25, 0.35 + (skill_pres - 65) * 0.015))
                     if rng_p.random() < prob_conv:
                         mappa_disp[g["ID"]]["parlato_presidente"] = "Convinto"
-                        st.toast(f"{g['Nome']} si è lasciato convincere dal Presidente, ma pesa sullo spogliatoio!")
+                        st.toast(f"{g['Nome']} convinto dal Presidente: torna disponibile, ma pesa sullo spogliatoio!")
                     else:
                         mappa_disp[g["ID"]]["parlato_presidente"] = "Rifiuta"
                         if g["OVR"] >= 78:
                             st.session_state.malcontento_giocatori[g["ID"]] = (
                                 st.session_state.malcontento_giocatori.get(g["ID"], 0) + 1
                             )
-                        st.toast(f"{g['Nome']} ha deciso di non venire: la squadra si fa forza, ma il giocatore è scontento.")
+                        st.toast(f"{g['Nome']} non viene: il gruppo si compatta, ma perdi un giocatore che può chiedere cessione.")
                     st.rerun()
+    else:
+        st.caption("Nessun giocatore riluttante in attesa dell'intervento del Presidente per questo turno.")
 
     st.markdown("---")
 
     # 3. CONVOCAZIONE FINALE DA 14 ELEMENTI (GIOCATORI + STAFF)
     st.markdown("### 🎯 Lista Gara (Massimo 14 elementi tra Giocatori e Staff)")
-    st.caption("Puoi convocare fino a 14 elementi in totale combinando i giocatori disponibili e i membri dello staff.")
+    st.caption("Puoi convocare fino a 14 elementi in totale combinando giocatori disponibili/convinti e membri dello staff.")
 
     giocatori_convocabili = [
         g
@@ -441,7 +480,6 @@ def render_disponibilita_pre_partita(vai_a_step):
     bm = _calcola_bonus_malus_lista14(
         gioc_conv_finali,
         staff_conv_finali,
-        mappa_disp,
         {"convinti": convinti_count, "rifiuti": rifiuti_count},
     )
 
