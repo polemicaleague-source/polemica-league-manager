@@ -171,11 +171,11 @@ def _estrai_stato_iniziale_giocatore(g, rng):
     if g["ID"] == 0:
         return "Disponibile"
     estrazione = rng.random()
-    if estrazione < 0.56:
+    if estrazione < 0.48:
         return "Disponibile"
-    if estrazione < 0.70:
+    if estrazione < 0.65:
         return "Infortunato"
-    if estrazione < 0.84:
+    if estrazione < 0.82:
         return rng.choice(["Impegno lavorativo", "Impegno di famiglia"])
     return "Non vuole venire"
 
@@ -185,6 +185,8 @@ def _assicura_stato_disponibilita(rosa, chiave_turno):
         st.session_state.stato_disponibilita_turno = {}
     if "malcontento_giocatori" not in st.session_state:
         st.session_state.malcontento_giocatori = {}
+    if "log_impatti_pre_partita" not in st.session_state:
+        st.session_state.log_impatti_pre_partita = {}
 
     rng = random.Random(hash(chiave_turno) & 0xFFFFFFFF)
     if st.session_state.stato_disponibilita_turno.get("chiave") == chiave_turno:
@@ -198,15 +200,39 @@ def _assicura_stato_disponibilita(rosa, chiave_turno):
             mappa[gid] = {
                 "stato": _estrai_stato_iniziale_giocatore(g, rng),
                 "parlato_presidente": None,
+                "tentativi_presidente": 0,
             }
 
-    candidati_non_ag = [g for g in rosa if g["ID"] != 0]
-    if len(candidati_non_ag) >= 2 and sum(1 for v in mappa.values() if v.get("stato") == "Non vuole venire") == 0:
-        for g in candidati_non_ag[-2:]:
-            mappa[g["ID"]] = {"stato": "Non vuole venire", "parlato_presidente": None}
+    # Garantisce presenza equilibrata di indisponibili ("non possono venire") e riluttanti ("Non vuole venire")
+    non_ag = [g for g in rosa if g["ID"] != 0]
+    if len(non_ag) >= 4:
+        indisp_attuali = [g for g in non_ag if mappa[g["ID"]]["stato"] in ("Infortunato", "Impegno lavorativo", "Impegno di famiglia")]
+        if len(indisp_attuali) < 2:
+            for idx, g in enumerate(non_ag[:2]):
+                mappa[g["ID"]]["stato"] = "Infortunato" if idx == 0 else "Impegno lavorativo"
+                mappa[g["ID"]]["parlato_presidente"] = None
+
+        riluttanti_attuali = [g for g in non_ag if mappa[g["ID"]]["stato"] == "Non vuole venire"]
+        if len(riluttanti_attuali) < 2:
+            for g in reversed(non_ag):
+                if mappa[g["ID"]]["stato"] == "Disponibile":
+                    mappa[g["ID"]]["stato"] = "Non vuole venire"
+                    mappa[g["ID"]]["parlato_presidente"] = None
+                    riluttanti_attuali.append(g)
+                    if len(riluttanti_attuali) >= 2:
+                        break
 
     st.session_state.stato_disponibilita_turno = {"chiave": chiave_turno, "mappa": mappa}
     return mappa
+
+
+def _probabilita_convincimento_presidente(giocatore, skill_pres, malcontento):
+    # Criterio: più è alta la skill del presidente, più è facile convincere;
+    # giocatori con OVR alto (>=78) o già malcontenti sono più difficili da convincere.
+    base = 0.25 + (skill_pres - 60) * 0.012
+    pen_ovr = -0.14 if giocatore["OVR"] >= 79 else (-0.07 if giocatore["OVR"] >= 75 else 0.0)
+    pen_malc = -0.10 * malcontento
+    return round(max(0.10, min(0.75, base + pen_ovr + pen_malc)), 2)
 
 
 def _calcola_bonus_malus_lista14(giocatori_convocati, staff_convocati, stato_presidente_effetti):
@@ -214,46 +240,50 @@ def _calcola_bonus_malus_lista14(giocatori_convocati, staff_convocati, stato_pre
     bonus_dif = 0.0
     bonus_ordine = 0.0
     delta_consumo = 0.0
-    note = []
+    dettagli = []
 
     if giocatori_convocati:
         media_ovr = sum(g["OVR"] for g in giocatori_convocati) / len(giocatori_convocati)
         if media_ovr >= 78.5:
             bonus_att += 1.0
             bonus_dif += 0.5
-            note.append(f"Qualità media convocati elevata ({media_ovr:.1f} OVR): +1.0 ATT, +0.5 DIF.")
+            dettagli.append(f"Convocati di alto livello (OVR medio {media_ovr:.1f}) → +1.0 ATT, +0.5 DIF")
         elif media_ovr < 74.5:
             bonus_ordine -= 0.5
-            note.append(f"Rosa convocata giovane/leggera ({media_ovr:.1f} OVR): -0.5 Ordine.")
+            dettagli.append(f"Convocati con OVR medio contenuto ({media_ovr:.1f}) → -0.5 Ordine")
 
     for s in staff_convocati:
         ruolo_s = s["Ruolo Staff"]
         skill_s = s["Skill Staff"]
         extra_skill = 0.5 if skill_s >= 80 else 0.0
         if ruolo_s == "Vice-allenatore":
-            bonus_ordine += round(1.0 + extra_skill, 1)
+            val = round(1.0 + extra_skill, 1)
+            bonus_ordine += val
             delta_consumo -= 0.02
-            note.append(f"Vice-allenatore ({s['Nome']}) in lista: +{1.0 + extra_skill:.1f} Ordine, -0.02 consumo/az.")
+            dettagli.append(f"Vice-allenatore ({s['Nome']}) in lista 14 → +{val:.1f} Ordine, -0.02 Consumo/Az")
         elif ruolo_s == "Presidente":
-            bonus_ordine += round(0.5 + extra_skill, 1)
-            note.append(f"Presidente ({s['Nome']}) in lista: +{0.5 + extra_skill:.1f} Ordine.")
+            val = round(0.5 + extra_skill, 1)
+            bonus_ordine += val
+            dettagli.append(f"Presidente ({s['Nome']}) in lista 14 → +{val:.1f} Ordine")
         elif ruolo_s == "Responsabile":
-            bonus_dif += round(0.5 + extra_skill, 1)
+            val = round(0.5 + extra_skill, 1)
+            bonus_dif += val
             delta_consumo -= 0.02
-            note.append(f"Responsabile ({s['Nome']}) in lista: +{0.5 + extra_skill:.1f} DIF, -0.02 consumo/az.")
+            dettagli.append(f"Responsabile ({s['Nome']}) in lista 14 → +{val:.1f} DIF, -0.02 Consumo/Az")
 
     convinti = stato_presidente_effetti.get("convinti", 0)
     rifiuti = stato_presidente_effetti.get("rifiuti", 0)
     if convinti > 0:
-        pen_ord = round(-1.0 * convinti, 1)
+        pen_ord = round(-1.2 * convinti, 1)
         bonus_ordine += pen_ord
-        note.append(
-            f"Giocatore/i convinto/i dal Presidente ({convinti}): {pen_ord:+.1f} Ordine per aver supplicato il rientro."
+        dettagli.append(
+            f"Giocatore/i convinto/i dal Presidente ({convinti}) → {pen_ord:+.1f} Ordine (malus spogliatoio per aver supplicato)"
         )
     if rifiuti > 0:
-        bonus_ordine += round(0.5 * min(rifiuti, 2), 1)
-        note.append(
-            f"Rifiuto/i affrontato/i a muso duro ({rifiuti}): la squadra fa gruppo (+0.5 Ordine) ma perdi pedine chiave."
+        b_ord = round(0.5 * min(rifiuti, 2), 1)
+        bonus_ordine += b_ord
+        dettagli.append(
+            f"Rifiuto/i non assecondato/i ({rifiuti}) → +{b_ord:.1f} Ordine (gruppo compatto, ma perdi il giocatore)"
         )
 
     return {
@@ -261,7 +291,7 @@ def _calcola_bonus_malus_lista14(giocatori_convocati, staff_convocati, stato_pre
         "dif": round(bonus_dif, 2),
         "ordine": round(bonus_ordine, 2),
         "consumo": round(delta_consumo, 2),
-        "note": note,
+        "dettagli": dettagli,
     }
 
 
@@ -284,6 +314,7 @@ def render_disponibilita_pre_partita(vai_a_step):
     avversaria = match_utente["trasferta"] if match_utente["casa"] == stato["sq_utente"] else match_utente["casa"]
     chiave_turno = (stato["nome_torneo"], stato["giornata_corrente"], titolo_turno, avversaria)
     mappa_disp = _assicura_stato_disponibilita(rosa, chiave_turno)
+    log_turno = st.session_state.log_impatti_pre_partita.setdefault(chiave_turno, [])
 
     # 1. RECAP AVVERSARIA CON EVIDENZA DI CIÒ CHE È SBLOCCATO O BLOCCATO
     info_avv = _info_avversaria(avversaria, stato, staff_membri)
@@ -339,8 +370,8 @@ def render_disponibilita_pre_partita(vai_a_step):
     # 2. DISPONIBILITÀ ROSA + INTERVENTO DEL PRESIDENTE
     st.markdown("### 📋 Disponibilità della Rosa & Intervento del Presidente")
     st.caption(
-        "Ogni giocatore può essere Disponibile, Infortunato, avere Impegni (lavoro/famiglia) oppure Non voler venire. "
-        "Su chi non vuole venire può intervenire il Presidente."
+        "• **Non possono venire** (Infortunato, Impegno lavorativo/famiglia): nessuna azione possibile, restano fuori.\n"
+        "• **Non vuole venire**: il Presidente può provare a convincerlo in base a criterio (Skill Presidente, OVR e malcontento)."
     )
 
     convinti_count = 0
@@ -350,17 +381,18 @@ def render_disponibilita_pre_partita(vai_a_step):
 
     for g in rosa:
         gid = g["ID"]
-        info_g = mappa_disp.get(gid) or {"stato": "Disponibile", "parlato_presidente": None}
+        info_g = mappa_disp.get(gid) or {"stato": "Disponibile", "parlato_presidente": None, "tentativi_presidente": 0}
         stato_corrente = info_g.get("stato", "Disponibile")
         esito_pres = info_g.get("parlato_presidente")
+        malc = st.session_state.malcontento_giocatori.get(gid, 0)
 
         if stato_corrente == "Non vuole venire":
             if esito_pres == "Convinto":
-                stato_effettivo = "Convinto dal Presidente"
+                stato_effettivo = "Non vuole venire → Convinto dal Presidente"
                 convocabile = True
                 convinti_count += 1
             elif esito_pres == "Rifiuta":
-                stato_effettivo = "Ha rifiutato (Resta a casa)"
+                stato_effettivo = "Non vuole venire → Ha rifiutato (Resta a casa)"
                 convocabile = False
                 rifiuti_count += 1
             else:
@@ -371,13 +403,20 @@ def render_disponibilita_pre_partita(vai_a_step):
             stato_effettivo = "Disponibile"
             convocabile = True
         else:
-            stato_effettivo = stato_corrente
+            stato_effettivo = f"Non può venire ({stato_corrente})"
             convocabile = False
 
-        malc = st.session_state.malcontento_giocatori.get(gid, 0)
+        nota_stato = "— (nessuna azione possibile)"
+        if stato_corrente == "Non vuole venire":
+            if esito_pres == "Convinto":
+                nota_stato = "Convocabile, ma -1.2 Ordine spogliatoio"
+            elif esito_pres == "Rifiuta":
+                nota_stato = "Fuori; +0.5 Ordine gruppo" + (" · Cessione a rischio" if malc > 0 else "")
+            else:
+                nota_stato = "Può parlare il Presidente"
+
         righe_disp.append(
             {
-                "ID": gid,
                 "Ruolo": g["Ruolo"],
                 "Nome": g["Nome"],
                 "OVR": g["OVR"],
@@ -385,6 +424,7 @@ def render_disponibilita_pre_partita(vai_a_step):
                 "Stato": stato_effettivo,
                 "Convocabile": "✅ Sì" if convocabile else "❌ No",
                 "Malcontento": f"🔥 {malc}" if malc > 0 else "—",
+                "Effetto / Azione": nota_stato,
             }
         )
 
@@ -394,36 +434,51 @@ def render_disponibilita_pre_partita(vai_a_step):
     st.markdown("#### 🗣️ Intervento del Presidente sui giocatori che non vogliono venire")
     if riluttanti_da_gestire:
         skill_pres = presidente_membro["Skill Staff"] if presidente_membro else 65
+        nome_pres = presidente_membro["Nome"] if presidente_membro else "Presidente"
         for g in riluttanti_da_gestire:
-            col_info, col_act = st.columns([3, 1.4])
+            malc = st.session_state.malcontento_giocatori.get(g["ID"], 0)
+            prob_conv = _probabilita_convincimento_presidente(g, skill_pres, malc)
+            tentativi = mappa_disp[g["ID"]].get("tentativi_presidente", 0)
+
+            col_info, col_act = st.columns([3.1, 1.3])
             with col_info:
                 st.write(
-                    f"**#{g['ID']:02d} [{g['Ruolo']}] {g['Nome']}** (OVR {g['OVR']}, Stamina {g['Stamina']}) — "
-                    f"Presidente: *{presidente_membro['Nome'] if presidente_membro else 'Dirigenza'}* (Skill {skill_pres})"
+                    f"**[{g['Ruolo']}] {g['Nome']}** (OVR {g['OVR']}, Malcontento: {malc}) — "
+                    f"Presidente *{nome_pres}* (Skill {skill_pres}) · Prob. convincimento: **{int(prob_conv * 100)}%**"
                 )
             with col_act:
-                if st.button("🤝 Fai parlare il Presidente", key=f"pres_talk_{g['ID']}"):
-                    rng_p = random.Random(hash((chiave_turno, g["ID"], skill_pres)) & 0xFFFFFFFF)
-                    prob_conv = min(0.85, max(0.25, 0.35 + (skill_pres - 65) * 0.015))
+                if st.button("🤝 Manda il Presidente", key=f"pres_talk_{g['ID']}_{tentativi}"):
+                    mappa_disp[g["ID"]]["tentativi_presidente"] = tentativi + 1
+                    rng_p = random.Random(hash((chiave_turno, g["ID"], skill_pres, tentativi + 1)) & 0xFFFFFFFF)
                     if rng_p.random() < prob_conv:
                         mappa_disp[g["ID"]]["parlato_presidente"] = "Convinto"
-                        st.toast(f"{g['Nome']} convinto dal Presidente: torna disponibile, ma pesa sullo spogliatoio!")
+                        msg = (
+                            f"CONVINTI · {g['Nome']} (OVR {g['OVR']}) si è fatto convincere da {nome_pres}: "
+                            f"ora è convocabile, ma la squadra subisce -1.2 Ordine per aver supplicato il rientro."
+                        )
                     else:
                         mappa_disp[g["ID"]]["parlato_presidente"] = "Rifiuta"
                         if g["OVR"] >= 78:
-                            st.session_state.malcontento_giocatori[g["ID"]] = (
-                                st.session_state.malcontento_giocatori.get(g["ID"], 0) + 1
+                            nuovo_malc = malc + 1
+                            st.session_state.malcontento_giocatori[g["ID"]] = nuovo_malc
+                            msg = (
+                                f"RIFIUTO · {g['Nome']} (OVR {g['OVR']}) ha rifiutato: resta fuori (+0.5 Ordine di gruppo), "
+                                f"ma sale il malcontento ({nuovo_malc}) e cresce il rischio richiesta di cessione."
                             )
-                        st.toast(f"{g['Nome']} non viene: il gruppo si compatta, ma perdi un giocatore che può chiedere cessione.")
+                        else:
+                            msg = (
+                                f"RIFIUTO · {g['Nome']} (OVR {g['OVR']}) ha rifiutato: resta fuori (+0.5 Ordine di gruppo)."
+                            )
+                    log_turno.append(msg)
                     st.rerun()
     else:
-        st.caption("Nessun giocatore riluttante in attesa dell'intervento del Presidente per questo turno.")
+        st.caption("Nessun giocatore riluttante in attesa del Presidente per questo turno.")
 
     st.markdown("---")
 
     # 3. CONVOCAZIONE FINALE DA 14 ELEMENTI (GIOCATORI + STAFF)
     st.markdown("### 🎯 Lista Gara (Massimo 14 elementi tra Giocatori e Staff)")
-    st.caption("Puoi convocare fino a 14 elementi in totale combinando giocatori disponibili/convinti e membri dello staff.")
+    st.caption("Puoi portare fino a 14 elementi in totale combinando giocatori disponibili/convinti e membri dello staff.")
 
     giocatori_convocabili = [
         g
@@ -436,7 +491,7 @@ def render_disponibilita_pre_partita(vai_a_step):
     ]
 
     opzioni_gioc = {
-        f"[GIOC] #{g['ID']:02d} [{g['Ruolo']}] {g['Nome']} — OVR {g['OVR']} · Stam {g['Stamina']}": f"gioc_{g['ID']}"
+        f"[GIOC] [{g['Ruolo']}] {g['Nome']} — OVR {g['OVR']} · Stam {g['Stamina']}": f"gioc_{g['ID']}"
         for g in giocatori_convocabili
     }
     opzioni_staff = {
@@ -492,9 +547,14 @@ def render_disponibilita_pre_partita(vai_a_step):
     m3.metric("Bonus/Malus Ordine", f"{bm['ordine']:+.1f}")
     m4.metric("Delta Consumo/Az", f"{bm['consumo']:+.2f}")
 
-    if bm["note"]:
-        for n_txt in bm["note"]:
-            st.caption(f"• {n_txt}")
+    # 4. EVIDENZA CHIARA DI TUTTI GLI IMPATTI E CAMBIAMENTI
+    st.markdown("#### ⚡ Evidenza Impatti e Cambiamenti")
+    tutti_impatti = list(log_turno) + bm["dettagli"]
+    if tutti_impatti:
+        for item in tutti_impatti:
+            st.write(f"• {item}")
+    else:
+        st.caption("Nessun impatto registrato finora: modifica la lista dei 14 o manda il Presidente a parlare.")
 
     st.markdown("")
     col_back, col_save = st.columns([1, 3])
