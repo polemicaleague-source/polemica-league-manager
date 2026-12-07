@@ -718,23 +718,23 @@ else:
 
     st.markdown("### Staff tecnico e dirigenziale")
     sc1, sc2, sc3, sc4 = st.columns(4)
-    sc1.markdown(f'<div class="summary-card"><strong>Allenatore</strong><br>{nome_completo}</div>', unsafe_allow_html=True)
-    sc2.markdown(
-        f'<div class="summary-card"><strong>Vice-allenatore</strong><br>'
-        f'{vice_g["Nome"] + f" (Skill {vice_g[\'Skill Staff\']})" if vice_g else "—"}</div>',
-        unsafe_allow_html=True,
-    )
-    sc3.markdown(
-        f'<div class="summary-card"><strong>Presidente</strong><br>'
-        f'{pres_g["Nome"] + f" (Skill {pres_g[\'Skill Staff\']})" if pres_g else "—"}</div>',
-        unsafe_allow_html=True,
-    )
-    sc4.markdown(
-        f'<div class="summary-card"><strong>Responsabile</strong><br>'
-        f'{resp_g["Nome"] + f" (Skill {resp_g[\'Skill Staff\']})" if resp_g else "—"}</div>',
-        unsafe_allow_html=True,
-    )
-
+sc1.markdown(f'<div class="summary-card"><strong>Allenatore</strong><br>{nome_completo}</div>', unsafe_allow_html=True)
+sc2.markdown(
+    f'<div class="summary-card"><strong>Vice-allenatore</strong><br>'
+    f'{vice_g["Nome"] + f" (Skill {vice_g[\'Skill Staff\']})" if vice_g else "—"}</div>',
+    unsafe_allow_html=True,
+)
+sc3.markdown(
+    f'<div class="summary-card"><strong>Presidente</strong><br>'
+    f'{pres_g["Nome"] + f" (Skill {pres_g[\'Skill Staff\']})" if pres_g else "—"}</div>',
+    unsafe_allow_html=True,
+)
+sc4.markdown(
+    f'<div class="summary-card"><strong>Responsabile</strong><br>'
+    f'{resp_g["Nome"] + f" (Skill {resp_g[\'Skill Staff\']})" if resp_g else "—"}</div>',
+    unsafe_allow_html=True,
+)
+                                   
     rosa_finale = []
     if scheda_ag:
         rosa_finale.append(scheda_ag)
