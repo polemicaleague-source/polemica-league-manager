@@ -45,6 +45,9 @@ if "data_torneo" not in st.session_state:
         "nome_torneo": "Polemica League — Stagione 3",
         "formula": "Campionato + Playoff finali",
         "n_squadre": 8,
+        "modalita_rivali": "Scelta automatica",
+        "rivali_manuali": [],
+        "auto_completa_rivali": True,
         "seed_rivali": 2026,
     }
 
@@ -57,16 +60,17 @@ def vai_a_step(n):
 mostra_banner_stadio()
 
 step_labels = {
-    1: "Tappa 1 di 4 · Identità, Modulo e Idea di gioco",
-    2: "Tappa 2 di 4 · Tattica, Specialità e Ruolo",
-    3: "Tappa 3 di 4 · Squadra, Rosa e Staff",
-    4: "Tappa 4 di 4 · Setting del Torneo",
-    5: "Riepilogo completo della RUN",
+    1: "Step 1 di 6 · Identità, Modulo e Idea di gioco",
+    2: "Step 2 di 6 · Tattica, Specialità e Ruolo",
+    3: "Step 3 di 6 · Squadra, Rosa e Staff",
+    4: "Step 4 di 6 · Riepilogo Squadra",
+    5: "Step 5 di 6 · Setting del Torneo",
+    6: "Step 6 di 6 · Riepilogo Completo RUN",
 }
-st.progress(min(st.session_state.step, 5) / 5, text=step_labels[st.session_state.step])
+st.progress(min(st.session_state.step, 6) / 6, text=step_labels[st.session_state.step])
 
 if st.session_state.step == 1:
-    st.markdown('<span class="step-badge">Tappa 1 · Identità & Stile Base</span>', unsafe_allow_html=True)
+    st.markdown('<span class="step-badge">Identità & Stile Base</span>', unsafe_allow_html=True)
     st.subheader("Chi sei e che stile di base vuoi dare alla RUN")
 
     st.markdown(
@@ -122,7 +126,7 @@ if st.session_state.step == 1:
         vai_a_step(2)
 
 elif st.session_state.step == 2:
-    st.markdown('<span class="step-badge">Tappa 2 · Tattica, Specialità & Ruolo</span>', unsafe_allow_html=True)
+    st.markdown('<span class="step-badge">Tattica, Specialità & Ruolo</span>', unsafe_allow_html=True)
     st.subheader("Come vuoi giocare la gara e qual è il tuo ruolo")
 
     d_is = st.session_state.data_identita_stile
@@ -203,7 +207,10 @@ elif st.session_state.step == 3:
     render_step_squadra(vai_a_step)
 
 elif st.session_state.step == 4:
+    render_riepilogo(vai_a_step, solo_squadra=True)
+
+elif st.session_state.step == 5:
     render_step_torneo(vai_a_step)
 
 else:
-    render_riepilogo(vai_a_step)
+    render_riepilogo(vai_a_step, solo_squadra=False)
