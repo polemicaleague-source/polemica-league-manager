@@ -394,7 +394,12 @@ def calcola_stato_completo(d_is, d_tr):
     return schieramento, is_gioc_all, stats, carte, scheda_ag
 
 
-# Intestazione generale
+def formatta_membro_staff(membro):
+    if not membro:
+        return "—"
+    return f"{membro['Nome']} (Skill {membro['Skill Staff']})"
+
+
 st.markdown(
     """
     <div class="hero-box">
@@ -413,9 +418,6 @@ step_labels = {
 }
 st.progress(min(st.session_state.step, 4) / 4, text=step_labels[st.session_state.step])
 
-# =====================================================================
-# TAPPA 1: IDENTITÀ, MODULO E IDEA DI GIOCO
-# =====================================================================
 if st.session_state.step == 1:
     st.markdown('<span class="step-badge">TAPPA 1 · IDENTITÀ & STILE BASE</span>', unsafe_allow_html=True)
     st.subheader("Chi sei e che stile di base vuoi dare alla RUN")
@@ -472,9 +474,6 @@ if st.session_state.step == 1:
         }
         vai_a_step(2)
 
-# =====================================================================
-# TAPPA 2: TATTICA, SPECIALITÀ E RUOLO
-# =====================================================================
 elif st.session_state.step == 2:
     st.markdown('<span class="step-badge">TAPPA 2 · TATTICA, SPECIALITÀ & RUOLO</span>', unsafe_allow_html=True)
     st.subheader("Come vuoi giocare la gara e qual è il tuo ruolo")
@@ -553,9 +552,6 @@ elif st.session_state.step == 2:
             }
             vai_a_step(3)
 
-# =====================================================================
-# TAPPA 3: SQUADRA, ROSA (20) E STAFF
-# =====================================================================
 elif st.session_state.step == 3:
     st.markdown('<span class="step-badge">TAPPA 3 · SQUADRA, ROSA & STAFF</span>', unsafe_allow_html=True)
     st.subheader("Nome della squadra, rosa di 20 giocatori e staff")
@@ -680,9 +676,6 @@ elif st.session_state.step == 3:
             }
             vai_a_step(4)
 
-# =====================================================================
-# TAPPA 4: RIEPILOGO COMPLETO DELLA SQUADRA
-# =====================================================================
 else:
     st.markdown('<span class="step-badge">SQUADRA COMPLETA · INIZIO RUN</span>', unsafe_allow_html=True)
     d_is = st.session_state.data_identita_stile
@@ -699,42 +692,35 @@ else:
     pool_40 = genera_pool_40(escludi_nome=nome_puro if is_gioc_all else "", seed=int(d_sr["seed_pool"]))
     by_id = {g["ID"]: g for g in pool_40}
 
-    vice_g = by_id.get(d_sr["vice_id"])
-    pres_g = by_id.get(d_sr["pres_id"])
-    resp_g = by_id.get(d_sr["resp_id"])
+    vice_txt = formatta_membro_staff(by_id.get(d_sr["vice_id"]))
+    pres_txt = formatta_membro_staff(by_id.get(d_sr["pres_id"]))
+    resp_txt = formatta_membro_staff(by_id.get(d_sr["resp_id"]))
+
+    idea_nome = d_is["idea_label"].split(" (")[0]
+    tatt_nome = d_tr["tatt_label"].split(" (")[0]
+    spec_nome = d_tr["spec_label"].split(" (")[0]
+    modalita_nome = "Giocatore-allenatore" if is_gioc_all else "Solo allenatore"
 
     st.header(f"🛡️ {d_sr['nome_squadra']}")
     st.markdown(
         f'<div class="summary-card">'
         f'<strong>Allenatore:</strong> {nome_completo} &nbsp;·&nbsp; '
-        f'<strong>Modalità:</strong> {"Giocatore-allenatore" if is_gioc_all else "Solo allenatore"} &nbsp;·&nbsp; '
+        f'<strong>Modalità:</strong> {modalita_nome} &nbsp;·&nbsp; '
         f'<strong>Modulo:</strong> {schieramento}<br>'
-        f'<strong>Idea di gioco:</strong> {d_is["idea_label"].split(" (")[0]} &nbsp;·&nbsp; '
-        f'<strong>Tattica:</strong> {d_tr["tatt_label"].split(" (")[0]} &nbsp;·&nbsp; '
-        f'<strong>Specialità:</strong> {d_tr["spec_label"].split(" (")[0]}'
+        f'<strong>Idea di gioco:</strong> {idea_nome} &nbsp;·&nbsp; '
+        f'<strong>Tattica:</strong> {tatt_nome} &nbsp;·&nbsp; '
+        f'<strong>Specialità:</strong> {spec_nome}'
         f'</div>',
         unsafe_allow_html=True,
     )
 
     st.markdown("### Staff tecnico e dirigenziale")
     sc1, sc2, sc3, sc4 = st.columns(4)
-sc1.markdown(f'<div class="summary-card"><strong>Allenatore</strong><br>{nome_completo}</div>', unsafe_allow_html=True)
-sc2.markdown(
-    f'<div class="summary-card"><strong>Vice-allenatore</strong><br>'
-    f'{vice_g["Nome"] + f" (Skill {vice_g[\'Skill Staff\']})" if vice_g else "—"}</div>',
-    unsafe_allow_html=True,
-)
-sc3.markdown(
-    f'<div class="summary-card"><strong>Presidente</strong><br>'
-    f'{pres_g["Nome"] + f" (Skill {pres_g[\'Skill Staff\']})" if pres_g else "—"}</div>',
-    unsafe_allow_html=True,
-)
-sc4.markdown(
-    f'<div class="summary-card"><strong>Responsabile</strong><br>'
-    f'{resp_g["Nome"] + f" (Skill {resp_g[\'Skill Staff\']})" if resp_g else "—"}</div>',
-    unsafe_allow_html=True,
-)
-                                   
+    sc1.markdown(f'<div class="summary-card"><strong>Allenatore</strong><br>{nome_completo}</div>', unsafe_allow_html=True)
+    sc2.markdown(f'<div class="summary-card"><strong>Vice-allenatore</strong><br>{vice_txt}</div>', unsafe_allow_html=True)
+    sc3.markdown(f'<div class="summary-card"><strong>Presidente</strong><br>{pres_txt}</div>', unsafe_allow_html=True)
+    sc4.markdown(f'<div class="summary-card"><strong>Responsabile</strong><br>{resp_txt}</div>', unsafe_allow_html=True)
+
     rosa_finale = []
     if scheda_ag:
         rosa_finale.append(scheda_ag)
