@@ -1,10 +1,10 @@
 import streamlit as st
+import dati_regole
 from dati_regole import (
     DEFAULT_IDENTITA_STILE,
     DEFAULT_SQUADRA_ROSA,
     DEFAULT_TATTICA_RUOLO,
     DEFAULT_TORNEO,
-    inizializza_sessione,
 )
 from disponibilita_pre_partita import render_disponibilita_pre_partita
 from motore_partita import render_partita_a_blocchi
@@ -21,18 +21,25 @@ st.set_page_config(
     layout="wide",
 )
 
-inizializza_sessione()
 
-if "step" not in st.session_state:
-    st.session_state.step = 1
-if "data_identita_stile" not in st.session_state:
-    st.session_state.data_identita_stile = dict(DEFAULT_IDENTITA_STILE)
-if "data_tattica_ruolo" not in st.session_state:
-    st.session_state.data_tattica_ruolo = dict(DEFAULT_TATTICA_RUOLO)
-if "data_squadra_rosa" not in st.session_state:
-    st.session_state.data_squadra_rosa = dict(DEFAULT_SQUADRA_ROSA)
-if "data_torneo" not in st.session_state:
-    st.session_state.data_torneo = dict(DEFAULT_TORNEO)
+def _inizializza_sessione_sicura():
+    fn_esistente = getattr(dati_regole, "inizializza_sessione", None)
+    if callable(fn_esistente):
+        fn_esistente()
+
+    if "step" not in st.session_state:
+        st.session_state.step = 1
+    if "data_identita_stile" not in st.session_state:
+        st.session_state.data_identita_stile = dict(DEFAULT_IDENTITA_STILE)
+    if "data_tattica_ruolo" not in st.session_state:
+        st.session_state.data_tattica_ruolo = dict(DEFAULT_TATTICA_RUOLO)
+    if "data_squadra_rosa" not in st.session_state:
+        st.session_state.data_squadra_rosa = dict(DEFAULT_SQUADRA_ROSA)
+    if "data_torneo" not in st.session_state:
+        st.session_state.data_torneo = dict(DEFAULT_TORNEO)
+
+
+_inizializza_sessione_sicura()
 
 
 def vai_a_step(nuovo_step: int):
