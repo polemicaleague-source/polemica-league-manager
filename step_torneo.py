@@ -48,7 +48,6 @@ def descrivi_struttura_torneo(formula, n_squadre):
     if formula == "Campionato":
         return f"Girone all'italiana di sola andata a {n_squadre} squadre: {giornate} giornate (1 partita contro ogni rivale), vince la 1ª in classifica."
 
-    # Campionato + Playoff finali
     if n_squadre <= 7:
         qualificate = 4
         fasi_po = "Semifinali e Finale"
@@ -62,42 +61,67 @@ def descrivi_struttura_torneo(formula, n_squadre):
     )
 
 
+def _profilo_rivale_da_nome(nome, rng):
+    modulo, profilo, b_att, b_dif, b_ord = rng.choice(STILI_RIVALI)
+    forza_base = rng.randint(71, 83)
+    att_riv = round(b_att + rng.uniform(-0.5, 0.8), 1)
+    dif_riv = round(b_dif + rng.uniform(-0.5, 0.8), 1)
+    ord_riv = round(b_ord + rng.uniform(-0.5, 0.5), 1)
+    return {
+        "Squadra": nome,
+        "Modulo": modulo,
+        "Stile": profilo,
+        "Forza Rosa": forza_base,
+        "ATT": f"{att_riv:+.1f}",
+        "DIF": f"{dif_riv:+.1f}",
+        "Ordine": f"{ord_riv:+.1f}",
+    }
+
+
 @st.cache_data
-def genera_rivali_torneo(n_rivali, nome_squadra_utente="", seed=2026):
+def genera_rivali_automatici(n_rivali, nome_squadra_utente="", seed=2026):
     rng = random.Random(seed)
     pool_nomi = [n for n in NOMI_RIVALI if n.strip().lower() != nome_squadra_utente.strip().lower()]
     rng.shuffle(pool_nomi)
     scelte = pool_nomi[:n_rivali]
-
-    rivali = []
-    for idx, nome in enumerate(scelte, start=1):
-        modulo, profilo, b_att, b_dif, b_ord = rng.choice(STILI_RIVALI)
-        forza_base = rng.randint(71, 83)
-        att_riv = round(b_att + rng.uniform(-0.5, 0.8), 1)
-        dif_riv = round(b_dif + rng.uniform(-0.5, 0.8), 1)
-        ord_riv = round(b_ord + rng.uniform(-0.5, 0.5), 1)
-        rivali.append(
-            {
-                "Pos": idx,
-                "Squadra": nome,
-                "Modulo": modulo,
-                "Stile": profilo,
-                "Forza Rosa": forza_base,
-                "ATT": f"{att_riv:+.1f}",
-                "DIF": f"{dif_riv:+.1f}",
-                "Ordine": f"{ord_riv:+.1f}",
-            }
-        )
-    return rivale_ordinato(rivali)
-
-
-def rivale_ordinato(rivali):
+    rivali = [_profilo_rivale_da_nome(nome, rng) for nome in scelte]
     return sorted(rivali, key=lambda r: (-r["Forza Rosa"], r["Squadra"]))
 
 
+def costruisci_rivali_manuali(nomi_selezionati, n_rivali, nome_squadra_utente="", seed=2026, auto_completa=True):
+    rng = random.Random(seed + 500)
+    disponibili = [n for n in NOMI_RIVALI if n.strip().lower() != nome_squadra_utente.strip().lower()]
+    validi = [n for n in nomi_selezionati if n in disponibili][:n_rivali]
+
+    if auto_completa and len(validi) < n_rivali:
+        rimasti = [n for n in disponibili if n not in validi]
+        rng.shuffle(rimasti)
+        validi.extend(rimasti[: n_rivali - len(validi)])
+
+    rivali = [_profilo_rivale_da_nome(nome, rng) for nome in validi]
+    return sorted(rivali, key=lambda r: (-r["Forza Rosa"], r["Squadra"]))
+
+
+def ottieni_rivali_configurati(d_tor, nome_squadra_utente):
+    n_rivali = int(d_tor["n_squadre"]) - 1
+    if d_tor.get("modalita_rivali") == "Scelta manuale":
+        return costruisci_rivali_manuali(
+            nomi_selezionati=d_tor.get("rivali_manuali", []),
+            n_rivali=n_rivali,
+            nome_squadra_utente=nome_squadra_utente,
+            seed=int(d_tor.get("seed_rivali", 2026)),
+            auto_completa=bool(d_tor.get("auto_completa_rivali", True)),
+        )
+    return genera_rivali_automatici(
+        n_rivali=n_rivali,
+        nome_squadra_utente=nome_squadra_utente,
+        seed=int(d_tor.get("seed_rivali", 2026)),
+    )
+
+
 def render_step_torneo(vai_a_step):
-    st.markdown('<span class="step-badge">Tappa 4 · Setting del Torneo</span>', unsafe_allow_html=True)
-    st.subheader("Configura il torneo e scopri le squadre rivali")
+    st.markdown('<span class="step-badge">Setting del Torneo</span>', unsafe_allow_html=True)
+    st.subheader("Configura il torneo e le squadre rivali")
 
     d_sr = st.session_state.data_squadra_rosa
     d_tor = st.session_state.data_torneo
@@ -131,34 +155,77 @@ def render_step_torneo(vai_a_step):
 
     st.info(f"**Struttura torneo:** {descrivi_struttura_torneo(formula, n_squadre)}")
 
-    c_tit, c_btn = st.columns([3, 1])
-    with c_tit:
-        st.markdown(f"#### Avversarie sorteggiate ({n_squadre - 1} rivali + **{d_sr['nome_squadra']}**)")
-    with c_btn:
-        if st.button("🎲 Risorteggia rivali"):
-            st.session_state.data_torneo["seed_rivali"] = int(d_tor["seed_rivali"]) + 1
-            st.rerun()
-
-    rivali = genera_rivali_torneo(
-        n_rivali=n_squadre - 1,
-        nome_squadra_utente=d_sr["nome_squadra"],
-        seed=int(st.session_state.data_torneo["seed_rivali"]),
+    n_rivali = n_squadre - 1
+    modalita_opts = ["Scelta automatica", "Scelta manuale"]
+    modalita_corrente = d_tor.get("modalita_rivali", "Scelta automatica")
+    modalita_rivali = st.radio(
+        "Come vuoi definire le squadre rivali?",
+        modalita_opts,
+        index=modalita_opts.index(modalita_corrente) if modalita_corrente in modalita_opts else 0,
+        horizontal=True,
     )
 
-    df_rivali = pd.DataFrame(rivali)[["Squadra", "Modulo", "Stile", "Forza Rosa", "ATT", "DIF", "Ordine"]]
-    st.dataframe(df_rivali, use_container_width=True, hide_index=True)
+    pool_disponibile = [
+        n for n in NOMI_RIVALI if n.strip().lower() != d_sr["nome_squadra"].strip().lower()
+    ]
+    rivali_manuali = list(d_tor.get("rivali_manuali", []))[:n_rivali]
+    auto_completa_rivali = bool(d_tor.get("auto_completa_rivali", True))
+
+    if modalita_rivali == "Scelta automatica":
+        c_tit, c_btn = st.columns([3, 1])
+        with c_tit:
+            st.markdown(f"#### Rivali sorteggiate automaticamente ({n_rivali} rivali + **{d_sr['nome_squadra']}**)")
+        with c_btn:
+            if st.button("🎲 Sorteggia di nuovo"):
+                st.session_state.data_torneo["seed_rivali"] = int(d_tor["seed_rivali"]) + 1
+                st.rerun()
+
+        rivali = genera_rivali_automatici(
+            n_rivali=n_rivali,
+            nome_squadra_utente=d_sr["nome_squadra"],
+            seed=int(st.session_state.data_torneo["seed_rivali"]),
+        )
+    else:
+        st.markdown(f"#### Scegli fino a {n_rivali} squadre rivali")
+        auto_completa_rivali = st.checkbox(
+            "Completa in automatico i posti mancanti con rivali casuali",
+            value=auto_completa_rivali,
+        )
+        default_manuali = [n for n in rivali_manuali if n in pool_disponibile][:n_rivali]
+        rivali_manuali = st.multiselect(
+            f"Seleziona le rivali (massimo {n_rivali})",
+            options=pool_disponibile,
+            default=default_manuali,
+            max_selections=n_rivali,
+        )
+        rivali = costruisci_rivali_manuali(
+            nomi_selezionati=rivali_manuali,
+            n_rivali=n_rivali,
+            nome_squadra_utente=d_sr["nome_squadra"],
+            seed=int(st.session_state.data_torneo["seed_rivali"]),
+            auto_completa=auto_completa_rivali,
+        )
+
+    if rivali:
+        df_rivali = pd.DataFrame(rivali)[["Squadra", "Modulo", "Stile", "Forza Rosa", "ATT", "DIF", "Ordine"]]
+        st.dataframe(df_rivali, use_container_width=True, hide_index=True)
+    else:
+        st.warning("Seleziona almeno una rivale oppure attiva il completamento automatico.")
 
     st.markdown("")
     col_back, col_next = st.columns([1, 3])
     with col_back:
-        if st.button("← Indietro"):
-            vai_a_step(3)
+        if st.button("← Torna al Riepilogo Squadra"):
+            vai_a_step(4)
     with col_next:
-        if st.button("Conferma Torneo e vai al Riepilogo RUN →", type="primary"):
+        if st.button("Conferma Torneo e vai al Riepilogo Finale →", type="primary"):
             st.session_state.data_torneo = {
                 "nome_torneo": nome_torneo.strip() or "Polemica League",
                 "formula": formula,
                 "n_squadre": int(n_squadre),
+                "modalita_rivali": modalita_rivali,
+                "rivali_manuali": rivali_manuali,
+                "auto_completa_rivali": auto_completa_rivali,
                 "seed_rivali": int(st.session_state.data_torneo["seed_rivali"]),
             }
-            vai_a_step(5)
+            vai_a_step(6)
