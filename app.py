@@ -1,11 +1,5 @@
 import streamlit as st
 import dati_regole
-from dati_regole import (
-    DEFAULT_IDENTITA_STILE,
-    DEFAULT_SQUADRA_ROSA,
-    DEFAULT_TATTICA_RUOLO,
-    DEFAULT_TORNEO,
-)
 from disponibilita_pre_partita import render_disponibilita_pre_partita
 from motore_partita import render_partita_a_blocchi
 from step_identita import render_step_1_identita, render_step_2_stile
@@ -21,22 +15,52 @@ st.set_page_config(
     layout="wide",
 )
 
+_FALLBACK_IDENTITA_STILE = {
+    "nome": "Mister",
+    "cognome": "Polemica",
+    "stile": "Equilibrata",
+}
+_FALLBACK_TATTICA_RUOLO = {
+    "modulo": "3-2-1",
+    "stile_gioco": "Equilibrata",
+    "ruolo_allenatore": "Mister",
+}
+_FALLBACK_SQUADRA_ROSA = {
+    "nome_squadra": "Polemica Team",
+    "seed_pool": 2026,
+    "scelti_ids": [],
+    "vice_id": None,
+    "pres_id": None,
+    "resp_id": None,
+}
+_FALLBACK_TORNEO = {
+    "nome_torneo": "Polemica League",
+    "formula": "Campionato",
+    "n_squadre": 8,
+    "seed_rivali": 2026,
+}
+
 
 def _inizializza_sessione_sicura():
     fn_esistente = getattr(dati_regole, "inizializza_sessione", None)
     if callable(fn_esistente):
         fn_esistente()
 
+    d_is = getattr(dati_regole, "DEFAULT_IDENTITA_STILE", _FALLBACK_IDENTITA_STILE)
+    d_tr = getattr(dati_regole, "DEFAULT_TATTICA_RUOLO", _FALLBACK_TATTICA_RUOLO)
+    d_sr = getattr(dati_regole, "DEFAULT_SQUADRA_ROSA", _FALLBACK_SQUADRA_ROSA)
+    d_tor = getattr(dati_regole, "DEFAULT_TORNEO", _FALLBACK_TORNEO)
+
     if "step" not in st.session_state:
         st.session_state.step = 1
     if "data_identita_stile" not in st.session_state:
-        st.session_state.data_identita_stile = dict(DEFAULT_IDENTITA_STILE)
+        st.session_state.data_identita_stile = dict(d_is) if isinstance(d_is, dict) else dict(_FALLBACK_IDENTITA_STILE)
     if "data_tattica_ruolo" not in st.session_state:
-        st.session_state.data_tattica_ruolo = dict(DEFAULT_TATTICA_RUOLO)
+        st.session_state.data_tattica_ruolo = dict(d_tr) if isinstance(d_tr, dict) else dict(_FALLBACK_TATTICA_RUOLO)
     if "data_squadra_rosa" not in st.session_state:
-        st.session_state.data_squadra_rosa = dict(DEFAULT_SQUADRA_ROSA)
+        st.session_state.data_squadra_rosa = dict(d_sr) if isinstance(d_sr, dict) else dict(_FALLBACK_SQUADRA_ROSA)
     if "data_torneo" not in st.session_state:
-        st.session_state.data_torneo = dict(DEFAULT_TORNEO)
+        st.session_state.data_torneo = dict(d_tor) if isinstance(d_tor, dict) else dict(_FALLBACK_TORNEO)
 
 
 _inizializza_sessione_sicura()
