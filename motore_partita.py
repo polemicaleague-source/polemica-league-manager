@@ -135,6 +135,21 @@ def carte_questionario_iniziale():
     stile = d_tr.get("stile_gioco") or d_is.get("stile") or "Equilibrata"
     modulo = d_tr.get("modulo") or "3-2-1"
 
+def descrivi_beneficio_carta(carta):
+    parti = []
+    if carta.get("att", 0.0) != 0.0:
+        parti.append(f"ATT {carta['att']:+.2f}")
+    if carta.get("dif", 0.0) != 0.0:
+        parti.append(f"DIF {carta['dif']:+.2f}")
+    if carta.get("ordine", 0.0) != 0.0:
+        parti.append(f"Ordine {carta['ordine']:+.2f}")
+    if carta.get("consumo", 0.0) != 0.0:
+        parti.append(f"Consumo {carta['consumo']:+.3f}")
+    if carta.get("morale", 0.0) != 0.0:
+        parti.append(f"Morale {carta['morale']:+.2f}")
+    delta_txt = " · ".join(parti) if parti else "Effetto tattico"
+    return f"**{carta['titolo']}** ({carta['rarita']} · Pot. {carta['potenza']}) — {delta_txt}"
+    
     return [
         {
             "id": "carta_quest_1",
