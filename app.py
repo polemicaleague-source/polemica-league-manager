@@ -4,9 +4,10 @@ from riepilogo import render_riepilogo
 from step_squadra import render_step_squadra
 from step_torneo import render_step_torneo
 from stile import applica_stile_calcistico, mostra_banner_stadio, mostra_carta_generata, mostra_stato_in_fondo
+from torneo_live import render_pre_partita_torneo
 
 st.set_page_config(
-    page_title="Polemica League Manager — Inizio RUN",
+    page_title="Polemica League Manager",
     page_icon="⚽",
     layout="wide",
 )
@@ -60,14 +61,15 @@ def vai_a_step(n):
 mostra_banner_stadio()
 
 step_labels = {
-    1: "Step 1 di 6 · Identità, Modulo e Idea di gioco",
-    2: "Step 2 di 6 · Tattica, Specialità e Ruolo",
-    3: "Step 3 di 6 · Squadra, Rosa e Staff",
-    4: "Step 4 di 6 · Riepilogo Squadra",
-    5: "Step 5 di 6 · Setting del Torneo",
-    6: "Step 6 di 6 · Riepilogo Completo RUN",
+    1: "Step 1 di 7 · Identità, Modulo e Idea di gioco",
+    2: "Step 2 di 7 · Tattica, Specialità e Ruolo",
+    3: "Step 3 di 7 · Squadra, Rosa e Staff",
+    4: "Step 4 di 7 · Riepilogo Squadra",
+    5: "Step 5 di 7 · Setting del Torneo",
+    6: "Step 6 di 7 · Riepilogo Completo RUN",
+    7: "Step 7 di 7 · Pre-Partita & Torneo Live",
 }
-st.progress(min(st.session_state.step, 6) / 6, text=step_labels[st.session_state.step])
+st.progress(min(st.session_state.step, 7) / 7, text=step_labels[st.session_state.step])
 
 if st.session_state.step == 1:
     st.markdown('<span class="step-badge">Identità & Stile Base</span>', unsafe_allow_html=True)
@@ -212,5 +214,8 @@ elif st.session_state.step == 4:
 elif st.session_state.step == 5:
     render_step_torneo(vai_a_step)
 
-else:
+elif st.session_state.step == 6:
     render_riepilogo(vai_a_step, solo_squadra=False)
+
+else:
+    render_pre_partita_torneo(vai_a_step)
