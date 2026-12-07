@@ -3,7 +3,7 @@ import pandas as pd
 import streamlit as st
 
 st.set_page_config(
-    page_title="Polemica League Manager",
+    page_title="Polemica League Manager — Inizio RUN",
     page_icon="⚽",
     layout="wide",
 )
@@ -12,16 +12,16 @@ st.markdown(
     """
     <style>
         .main .block-container {
-            max-width: 1080px;
+            max-width: 1100px;
             padding-top: 2rem;
             padding-bottom: 3rem;
         }
         .hero-box {
-            background: linear-gradient(135deg, #111827 0%, #1f2937 100%);
-            color: #f9fafb;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            color: #f8fafc;
             padding: 1.5rem 1.8rem;
             border-radius: 14px;
-            border: 1px solid #374151;
+            border: 1px solid #334155;
             margin-bottom: 1.25rem;
         }
         .hero-title {
@@ -30,8 +30,8 @@ st.markdown(
             margin: 0 0 0.35rem 0;
         }
         .hero-sub {
-            color: #d1d5db;
-            font-size: 0.98rem;
+            color: #cbd5e1;
+            font-size: 0.96rem;
             margin: 0;
         }
         .step-badge {
@@ -40,10 +40,9 @@ st.markdown(
             color: #ffffff;
             font-weight: 600;
             font-size: 0.8rem;
-            padding: 0.2rem 0.65rem;
+            padding: 0.22rem 0.7rem;
             border-radius: 999px;
             margin-bottom: 0.6rem;
-            letter-spacing: 0.02em;
         }
         .legend-box {
             background-color: #f1f5f9;
@@ -51,14 +50,23 @@ st.markdown(
             border-radius: 8px;
             padding: 0.9rem 1.15rem;
             margin-bottom: 1.1rem;
-            font-size: 0.94rem;
+            font-size: 0.93rem;
         }
         .card-item {
             background-color: #f8fafc;
             border: 1px solid #cbd5e1;
+            border-left: 4px solid #0f766e;
             border-radius: 10px;
             padding: 0.75rem 1rem;
-            margin-bottom: 0.55rem;
+            margin-top: 0.45rem;
+            margin-bottom: 0.95rem;
+        }
+        .summary-card {
+            background-color: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 1rem 1.2rem;
+            margin-bottom: 1rem;
         }
         div[data-testid="stMetric"] {
             background-color: #f8fafc;
@@ -211,23 +219,23 @@ SPECIALITA = {
 
 if "step" not in st.session_state:
     st.session_state.step = 1
-if "data_1a" not in st.session_state:
-    st.session_state.data_1a = {
+if "data_identita_stile" not in st.session_state:
+    st.session_state.data_identita_stile = {
         "nome": "Massimiliano",
         "cognome": "Chirico",
         "soprannome": "",
         "mod_label": list(MODULI.keys())[0],
         "idea_label": list(IDEE.keys())[0],
     }
-if "data_1b" not in st.session_state:
-    st.session_state.data_1b = {
+if "data_tattica_ruolo" not in st.session_state:
+    st.session_state.data_tattica_ruolo = {
         "tatt_label": list(TATTICHE.keys())[0],
         "spec_label": list(SPECIALITA.keys())[0],
         "ruolo_run": "Giocatore-allenatore (doppio ruolo, -1.5 Ordine, scheda #1 in rosa)",
         "ruolo_campo": "DIF",
     }
-if "data_1c" not in st.session_state:
-    st.session_state.data_1c = {
+if "data_squadra_rosa" not in st.session_state:
+    st.session_state.data_squadra_rosa = {
         "nome_squadra": "Polemica Team",
         "seed_pool": 2026,
         "scelti_ids": [],
@@ -311,34 +319,53 @@ def genera_pool_40(escludi_nome="", seed=2026):
     return grezzi
 
 
-def calcola_stato_1a(mod_label, idea_label):
-    schieramento, bm, cm = MODULI[mod_label]
-    bi, ci = IDEE[idea_label]
-    stats = {k: round(bm[k] + bi[k], 2) for k in ["att", "dif", "consumo", "ordine"]}
-    carte = [cm, ci]
-    return schieramento, stats, carte
+def mostra_carta_generata(carta):
+    st.markdown(
+        f'<div class="card-item">'
+        f'<strong>Carta generata: {carta["Nome Carta"]}</strong> '
+        f'<span style="color:#475569;">({carta["Famiglia"]} · Momento: {carta["Momento"]})</span><br>'
+        f'<span>{carta["Effetto"]}</span> · '
+        f'<span style="color:#64748b;">Costo stamina: {carta["Costo Stam"]:.2f}</span>'
+        f'</div>',
+        unsafe_allow_html=True,
+    )
 
 
-def calcola_stato_1ab(mod_label, idea_label, tatt_label, spec_label, ruolo_run, ruolo_campo, nome, cognome, soprannome):
-    schieramento, stats, carte = calcola_stato_1a(mod_label, idea_label)
-    bt, ct = TATTICHE[tatt_label]
-    bs, cs = SPECIALITA[spec_label]
+def mostra_stato_in_fondo(titolo, stats, carte):
+    st.markdown("---")
+    st.markdown(f"#### {titolo}")
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("ATT (spinta offensiva)", f"{stats['att']:+.1f}")
+    m2.metric("DIF (tenuta difensiva)", f"{stats['dif']:+.1f}")
+    m3.metric("Consumo / azione", f"{stats['consumo']:+.2f}")
+    m4.metric("Ordine (lucidità e cambi)", f"{stats['ordine']:+.1f}")
+    st.caption(f"Carte nel mazzo accumulate finora: {len(carte)} ({', '.join(c['Nome Carta'] for c in carte)})")
 
-    for k in ["att", "dif", "consumo", "ordine"]:
-        stats[k] = round(stats[k] + bt[k] + bs[k], 2)
-    carte.extend([ct, cs])
 
-    is_gioc_all = ruolo_run.startswith("Giocatore-allenatore")
+def calcola_stato_completo(d_is, d_tr):
+    schieramento, bm, cm = MODULI[d_is["mod_label"]]
+    bi, ci = IDEE[d_is["idea_label"]]
+    bt, ct = TATTICHE[d_tr["tatt_label"]]
+    bs, cs = SPECIALITA[d_tr["spec_label"]]
+
+    stats = {
+        k: round(bm[k] + bi[k] + bt[k] + bs[k], 2)
+        for k in ["att", "dif", "consumo", "ordine"]
+    }
+    carte = [cm, ci, ct, cs]
+
+    is_gioc_all = d_tr["ruolo_run"].startswith("Giocatore-allenatore")
     if not is_gioc_all:
         stats["ordine"] = round(stats["ordine"] + 3.0, 2)
-        carte.append({"Nome Carta": "Guida Bordo Campo", "Famiglia": "Specialità", "Momento": "Lettura gara", "Effetto": "+5 ATT o DIF leggendo il match", "Costo Stam": 0.1})
-        carte.append({"Nome Carta": "Lettura Allenatore", "Famiglia": "Specialità", "Momento": "1x match", "Effetto": "Carta extra: +6.5 ATT o DIF in 1 azione", "Costo Stam": 0.1})
+        carte.append({"Nome Carta": "Guida Bordo Campo", "Famiglia": "Ruolo", "Momento": "Lettura gara", "Effetto": "+5 ATT o DIF leggendo il match", "Costo Stam": 0.1})
+        carte.append({"Nome Carta": "Lettura Allenatore", "Famiglia": "Ruolo", "Momento": "1x match", "Effetto": "Carta extra: +6.5 ATT o DIF in 1 azione", "Costo Stam": 0.1})
     else:
         stats["ordine"] = round(stats["ordine"] - 1.5, 2)
-        carte.append({"Nome Carta": "Voce in Campo", "Famiglia": "Specialità", "Momento": "In campo", "Effetto": "+6 ATT trascinando i compagni per 1 azione", "Costo Stam": 0.4})
+        carte.append({"Nome Carta": "Voce in Campo", "Famiglia": "Ruolo", "Momento": "In campo", "Effetto": "+6 ATT trascinando i compagni per 1 azione", "Costo Stam": 0.4})
 
     scheda_ag = None
     if is_gioc_all:
+        ruolo_campo = d_tr["ruolo_campo"]
         att_ag = int(max(45, min(90, 70 + stats["att"] * 1.5)))
         dif_ag = int(max(45, min(90, 70 + stats["dif"] * 1.5)))
         if ruolo_campo == "ATT":
@@ -349,8 +376,8 @@ def calcola_stato_1ab(mod_label, idea_label, tatt_label, spec_label, ruolo_run, 
             dif_ag = max(dif_ag, 78)
             att_ag = min(att_ag, 42)
         stam_ag = 9.5 if stats["consumo"] >= 0.12 else (9.0 if stats["consumo"] >= 0.04 else (8.0 if stats["ordine"] >= 4.0 else 8.5))
-        nome_puro = f"{nome} {cognome}".strip()
-        etichetta_ag = f"{nome} '{soprannome}' {cognome}".strip() if soprannome else nome_puro
+        nome_puro = f"{d_is['nome']} {d_is['cognome']}".strip()
+        etichetta_ag = f"{d_is['nome']} '{d_is['soprannome']}' {d_is['cognome']}".strip() if d_is["soprannome"] else nome_puro
         scheda_ag = {
             "ID": 0,
             "Ruolo": ruolo_campo,
@@ -367,90 +394,76 @@ def calcola_stato_1ab(mod_label, idea_label, tatt_label, spec_label, ruolo_run, 
     return schieramento, is_gioc_all, stats, carte, scheda_ag
 
 
-def mostra_stato_e_carte(titolo_box, stats, carte):
-    st.markdown("---")
-    st.markdown(f"#### {titolo_box}")
-    m1, m2, m3, m4 = st.columns(4)
-    m1.metric("ATT (peso offensivo)", f"{stats['att']:+.1f}")
-    m2.metric("DIF (tenuta difensiva)", f"{stats['dif']:+.1f}")
-    m3.metric("Consumo / azione", f"{stats['consumo']:+.2f}")
-    m4.metric("Ordine (lucidità e cambi)", f"{stats['ordine']:+.1f}")
-
-    st.markdown(f"**Mazzo generato finora ({len(carte)} carte):**")
-    for idx, c in enumerate(carte, start=1):
-        st.markdown(
-            f'<div class="card-item"><strong>{idx}. {c["Nome Carta"]}</strong> '
-            f'<span style="color:#475569;">({c["Famiglia"]} · {c["Momento"]})</span><br>'
-            f'<span>{c["Effetto"]}</span> · '
-            f'<span style="color:#64748b;">Costo stamina: {c["Costo Stam"]:.2f}</span></div>',
-            unsafe_allow_html=True,
-        )
-
-
+# Intestazione generale
 st.markdown(
     """
     <div class="hero-box">
-        <div class="hero-title">⚽ Polemica League Manager</div>
-        <p class="hero-sub">Percorso guidato passo dopo passo: ogni scelta aggiorna lo stato della squadra e costruisce il tuo mazzo.</p>
+        <div class="hero-title">⚽ Polemica League Manager — Questionario di Inizio RUN</div>
+        <p class="hero-sub">Queste domande vengono compilate una sola volta all'inizio della RUN per definire identità, stile di gioco, mazzo, rosa e staff.</p>
     </div>
     """,
     unsafe_allow_html=True,
 )
 
 step_labels = {
-    1: "Step 1 di 4 · Fase 1A (Identità, Modulo e Idea)",
-    2: "Step 2 di 4 · Fase 1B (Tattica, Specialità e Ruolo)",
-    3: "Step 3 di 4 · Fase 1C (Squadra, Rosa da 20 e Staff)",
-    4: "Step 4 di 4 · Riepilogo Run",
+    1: "Tappa 1 di 3 · Identità, Modulo e Idea di gioco",
+    2: "Tappa 2 di 3 · Tattica, Specialità e Ruolo",
+    3: "Tappa 3 di 3 · Squadra, Rosa e Staff",
+    4: "Riepilogo completo della Squadra (Inizio RUN)",
 }
-st.progress(st.session_state.step / 4, text=step_labels[st.session_state.step])
+st.progress(min(st.session_state.step, 4) / 4, text=step_labels[st.session_state.step])
 
 # =====================================================================
-# STEP 1: FASE 1A
+# TAPPA 1: IDENTITÀ, MODULO E IDEA DI GIOCO
 # =====================================================================
 if st.session_state.step == 1:
-    st.markdown('<span class="step-badge">FASE 1A</span>', unsafe_allow_html=True)
-    st.subheader("Identità, Modulo e Idea di Gioco")
+    st.markdown('<span class="step-badge">TAPPA 1 · IDENTITÀ & STILE BASE</span>', unsafe_allow_html=True)
+    st.subheader("Chi sei e che stile di base vuoi dare alla RUN")
 
     st.markdown(
         """
         <div class="legend-box">
-            <strong>Guida ai parametri della squadra:</strong><br>
-            • <strong>ATT:</strong> spinta offensiva e pericolosità quando la squadra attacca.<br>
-            • <strong>DIF:</strong> solidità difensiva e capacità di reggere la pressione avversaria.<br>
-            • <strong>Consumo / azione:</strong> quanta stamina extra consumano i giocatori ad azione (valori positivi stancano di più, valori negativi fanno risparmiare fiato).<br>
-            • <strong>Ordine:</strong> tenuta mentale, precisione nei cambi e resistenza al caos nei momenti caldi.
+            <strong>Cosa significano i parametri di squadra:</strong><br>
+            • <strong>ATT:</strong> spinta offensiva e capacità di creare pericoli quando attacchi.<br>
+            • <strong>DIF:</strong> solidità difensiva e tenuta quando subisci l'iniziativa avversaria.<br>
+            • <strong>Consumo / azione:</strong> quanta fatica extra pesa ad azione (valori positivi consumano più fiato, valori negativi lo risparmiano).<br>
+            • <strong>Ordine:</strong> lucidità della squadra, efficacia nei cambi e tenuta nei momenti caldi.
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-    d1a = st.session_state.data_1a
+    d_is = st.session_state.data_identita_stile
     c1, c2, c3 = st.columns(3)
     with c1:
-        nome = st.text_input("Nome", value=d1a["nome"])
+        nome = st.text_input("Nome", value=d_is["nome"])
     with c2:
-        cognome = st.text_input("Cognome", value=d1a["cognome"])
+        cognome = st.text_input("Cognome", value=d_is["cognome"])
     with c3:
-        soprannome = st.text_input("Soprannome (opzionale)", value=d1a["soprannome"])
+        soprannome = st.text_input("Soprannome (opzionale)", value=d_is["soprannome"])
 
     mod_label = st.selectbox(
-        "1. Modulo di riferimento",
+        "Modulo di riferimento",
         list(MODULI.keys()),
-        index=list(MODULI.keys()).index(d1a["mod_label"]),
+        index=list(MODULI.keys()).index(d_is["mod_label"]),
     )
-    idea_label = st.selectbox(
-        "2. Idea di gioco",
-        list(IDEE.keys()),
-        index=list(IDEE.keys()).index(d1a["idea_label"]),
-    )
+    _, bm, cm = MODULI[mod_label]
+    mostra_carta_generata(cm)
 
-    _, stats_1a, carte_1a = calcola_stato_1a(mod_label, idea_label)
-    mostra_stato_e_carte("Stato attuale e carte generate (Fase 1A)", stats_1a, carte_1a)
+    idea_label = st.selectbox(
+        "Idea di gioco",
+        list(IDEE.keys()),
+        index=list(IDEE.keys()).index(d_is["idea_label"]),
+    )
+    bi, ci = IDEE[idea_label]
+    mostra_carta_generata(ci)
+
+    stats_parziali = {k: round(bm[k] + bi[k], 2) for k in ["att", "dif", "consumo", "ordine"]}
+    mostra_stato_in_fondo("Stato base parziale (dopo Modulo e Idea di gioco)", stats_parziali, [cm, ci])
 
     st.markdown("")
-    if st.button("Prosegui alla Fase 1B →", type="primary"):
-        st.session_state.data_1a = {
+    if st.button("Prosegui a Tattica, Specialità e Ruolo →", type="primary"):
+        st.session_state.data_identita_stile = {
             "nome": nome.strip() or "Massimiliano",
             "cognome": cognome.strip() or "Chirico",
             "soprannome": soprannome.strip(),
@@ -460,73 +473,79 @@ if st.session_state.step == 1:
         vai_a_step(2)
 
 # =====================================================================
-# STEP 2: FASE 1B
+# TAPPA 2: TATTICA, SPECIALITÀ E RUOLO
 # =====================================================================
 elif st.session_state.step == 2:
-    st.markdown('<span class="step-badge">FASE 1B</span>', unsafe_allow_html=True)
-    st.subheader("Tattica, Specialità e Ruolo nella Run")
+    st.markdown('<span class="step-badge">TAPPA 2 · TATTICA, SPECIALITÀ & RUOLO</span>', unsafe_allow_html=True)
+    st.subheader("Come vuoi giocare la gara e qual è il tuo ruolo")
 
-    d1a = st.session_state.data_1a
-    d1b = st.session_state.data_1b
+    d_is = st.session_state.data_identita_stile
+    d_tr = st.session_state.data_tattica_ruolo
 
     tatt_label = st.selectbox(
-        "3. Tattica",
+        "Tattica",
         list(TATTICHE.keys()),
-        index=list(TATTICHE.keys()).index(d1b["tatt_label"]),
+        index=list(TATTICHE.keys()).index(d_tr["tatt_label"]),
     )
+    _, ct = TATTICHE[tatt_label]
+    mostra_carta_generata(ct)
+
     spec_label = st.selectbox(
-        "4. Specialità",
+        "Specialità",
         list(SPECIALITA.keys()),
-        index=list(SPECIALITA.keys()).index(d1b["spec_label"]),
+        index=list(SPECIALITA.keys()).index(d_tr["spec_label"]),
     )
+    _, cs = SPECIALITA[spec_label]
+    mostra_carta_generata(cs)
 
     ruolo_options = [
         "Giocatore-allenatore (doppio ruolo, -1.5 Ordine, scheda #1 in rosa)",
         "Solo allenatore (+3.0 Ordine, +1 carta extra)",
     ]
     ruolo_run = st.radio(
-        "5. Come imposti il tuo ruolo nella run?",
+        "Ruolo nella RUN",
         ruolo_options,
-        index=ruolo_options.index(d1b["ruolo_run"]),
+        index=ruolo_options.index(d_tr["ruolo_run"]),
     )
 
     is_gioc_all = ruolo_run.startswith("Giocatore-allenatore")
-    ruolo_campo = d1b["ruolo_campo"]
+    ruolo_campo = d_tr["ruolo_campo"]
     if is_gioc_all:
         ruoli_campo = ["ATT", "CC", "DIF", "POR"]
         ruolo_campo = st.selectbox(
-            "Scegli il tuo ruolo in campo (#1 in rosa)",
+            "Ruolo in campo (#1 in rosa)",
             ruoli_campo,
             index=ruoli_campo.index(ruolo_campo),
         )
 
-    _, _, stats_1ab, carte_1ab, scheda_ag = calcola_stato_1ab(
-        d1a["mod_label"],
-        d1a["idea_label"],
-        tatt_label,
-        spec_label,
-        ruolo_run,
-        ruolo_campo,
-        d1a["nome"],
-        d1a["cognome"],
-        d1a["soprannome"],
+    _, _, stats_12, carte_12, scheda_ag = calcola_stato_completo(
+        d_is,
+        {
+            "tatt_label": tatt_label,
+            "spec_label": spec_label,
+            "ruolo_run": ruolo_run,
+            "ruolo_campo": ruolo_campo,
+        },
     )
-    mostra_stato_e_carte("Stato aggiornato e mazzo generato (Fase 1A + 1B)", stats_1ab, carte_1ab)
+    for c in carte_12[4:]:
+        mostra_carta_generata(c)
 
     if scheda_ag:
-        st.markdown(
+        st.info(
             f"**Scheda stimata #1 in rosa:** {scheda_ag['Nome']} · **{scheda_ag['Ruolo']}** · "
             f"ATT {scheda_ag['ATT']} / DIF {scheda_ag['DIF']} / OVR {scheda_ag['OVR']} · Stamina {scheda_ag['Stamina']}"
         )
 
+    mostra_stato_in_fondo("Stato base aggiornato e mazzo accumulato", stats_12, carte_12)
+
     st.markdown("")
     col_back, col_next = st.columns([1, 3])
     with col_back:
-        if st.button("← Torna a 1A"):
+        if st.button("← Indietro"):
             vai_a_step(1)
     with col_next:
-        if st.button("Prosegui alla Fase 1C →", type="primary"):
-            st.session_state.data_1b = {
+        if st.button("Prosegui a Squadra, Rosa e Staff →", type="primary"):
+            st.session_state.data_tattica_ruolo = {
                 "tatt_label": tatt_label,
                 "spec_label": spec_label,
                 "ruolo_run": ruolo_run,
@@ -535,35 +554,32 @@ elif st.session_state.step == 2:
             vai_a_step(3)
 
 # =====================================================================
-# STEP 3: FASE 1C
+# TAPPA 3: SQUADRA, ROSA (20) E STAFF
 # =====================================================================
 elif st.session_state.step == 3:
-    st.markdown('<span class="step-badge">FASE 1C</span>', unsafe_allow_html=True)
-    st.subheader("Nome Squadra, Rosa (20) e Staff")
+    st.markdown('<span class="step-badge">TAPPA 3 · SQUADRA, ROSA & STAFF</span>', unsafe_allow_html=True)
+    st.subheader("Nome della squadra, rosa di 20 giocatori e staff")
 
-    d1a = st.session_state.data_1a
-    d1b = st.session_state.data_1b
-    d1c = st.session_state.data_1c
+    d_is = st.session_state.data_identita_stile
+    d_tr = st.session_state.data_tattica_ruolo
+    d_sr = st.session_state.data_squadra_rosa
 
-    _, is_gioc_all, _, _, _ = calcola_stato_1ab(
-        d1a["mod_label"], d1a["idea_label"], d1b["tatt_label"], d1b["spec_label"],
-        d1b["ruolo_run"], d1b["ruolo_campo"], d1a["nome"], d1a["cognome"], d1a["soprannome"]
-    )
+    _, is_gioc_all, stats_12, carte_12, _ = calcola_stato_completo(d_is, d_tr)
 
     c_sq, c_btn = st.columns([3, 1])
     with c_sq:
-        nome_squadra = st.text_input("Nome della squadra", value=d1c["nome_squadra"])
+        nome_squadra = st.text_input("Nome della squadra", value=d_sr["nome_squadra"])
     with c_btn:
         st.markdown("<div style='height: 1.75rem;'></div>", unsafe_allow_html=True)
-        if st.button("🎲 Cambia pool (40 giocatori)"):
-            st.session_state.data_1c["seed_pool"] = int(d1c["seed_pool"]) + 1
-            st.session_state.data_1c["scelti_ids"] = []
+        if st.button("🎲 Estrai altro pool (40)"):
+            st.session_state.data_squadra_rosa["seed_pool"] = int(d_sr["seed_pool"]) + 1
+            st.session_state.data_squadra_rosa["scelti_ids"] = []
             st.rerun()
 
-    nome_puro = f"{d1a['nome']} {d1a['cognome']}".strip()
+    nome_puro = f"{d_is['nome']} {d_is['cognome']}".strip()
     pool_40 = genera_pool_40(
         escludi_nome=nome_puro if is_gioc_all else "",
-        seed=int(st.session_state.data_1c["seed_pool"]),
+        seed=int(st.session_state.data_squadra_rosa["seed_pool"]),
     )
     df_pool = pd.DataFrame(pool_40)[
         ["ID", "Ruolo", "Nome", "ATT", "DIF", "OVR", "Stamina", "Tratto", "Attitudine Staff", "Skill Staff"]
@@ -581,7 +597,7 @@ elif st.session_state.step == 3:
             f"(ordinati per ruolo: POR, DIF, CC, ATT)."
         )
 
-    with st.expander("Pool completo (40 giocatori ordinati per ruolo)", expanded=True):
+    with st.expander("Pool disponibile (40 giocatori ordinati per ruolo: POR, DIF, CC, ATT)", expanded=True):
         st.dataframe(df_pool, use_container_width=True, hide_index=True)
 
     opzioni_pool = {
@@ -589,11 +605,11 @@ elif st.session_state.step == 3:
         for g in pool_40
     }
     label_by_id = {v: k for k, v in opzioni_pool.items()}
-    default_labels = [label_by_id[gid] for gid in d1c["scelti_ids"] if gid in label_by_id][:posti_da_scegliere]
+    default_labels = [label_by_id[gid] for gid in d_sr["scelti_ids"] if gid in label_by_id][:posti_da_scegliere]
 
     auto_fill = st.checkbox(
         "Completa automaticamente i posti mancanti con i migliori per Overall",
-        value=d1c["auto_fill"],
+        value=d_sr["auto_fill"],
     )
     scelti_labels = st.multiselect(
         f"Seleziona i giocatori per la rosa (massimo {posti_da_scegliere})",
@@ -613,7 +629,7 @@ elif st.session_state.step == 3:
         scelti_ids.extend([g["ID"] for g in migliori_rimasti])
 
     st.markdown("---")
-    st.markdown("#### Composizione Staff (scelto esclusivamente tra i restanti del pool)")
+    st.markdown("#### Staff tecnico e dirigenziale (solo tra i giocatori non scelti nella rosa dei 20)")
     restanti_staff = [g for g in pool_40 if g["ID"] not in scelti_ids]
     restanti_ordinati = sorted(restanti_staff, key=lambda x: x["Skill Staff"], reverse=True)
 
@@ -624,16 +640,16 @@ elif st.session_state.step == 3:
         }
         staff_labels = list(opzioni_staff.keys())
 
-        idx_v = next((i for i, l in enumerate(staff_labels) if opzioni_staff[l] == d1c["vice_id"]), 0)
+        idx_v = next((i for i, l in enumerate(staff_labels) if opzioni_staff[l] == d_sr["vice_id"]), 0)
         c_v, c_p, c_r = st.columns(3)
         with c_v:
             vice_lbl = st.selectbox("Vice-allenatore", staff_labels, index=idx_v)
         pres_opts = [l for l in staff_labels if l != vice_lbl]
-        idx_p = next((i for i, l in enumerate(pres_opts) if opzioni_staff[l] == d1c["pres_id"]), 0)
+        idx_p = next((i for i, l in enumerate(pres_opts) if opzioni_staff[l] == d_sr["pres_id"]), 0)
         with c_p:
             pres_lbl = st.selectbox("Presidente", pres_opts, index=idx_p)
         resp_opts = [l for l in pres_opts if l != pres_lbl]
-        idx_r = next((i for i, l in enumerate(resp_opts) if opzioni_staff[l] == d1c["resp_id"]), 0)
+        idx_r = next((i for i, l in enumerate(resp_opts) if opzioni_staff[l] == d_sr["resp_id"]), 0)
         with c_r:
             resp_lbl = st.selectbox("Responsabile", resp_opts, index=idx_r)
 
@@ -641,19 +657,21 @@ elif st.session_state.step == 3:
         pres_id = opzioni_staff[pres_lbl]
         resp_id = opzioni_staff[resp_lbl]
     else:
-        st.warning("Seleziona meno giocatori per la rosa così restano almeno 3 giocatori fuori per lo staff.")
+        st.warning("Lascia almeno 3 giocatori fuori dalla rosa dei 20 per poter assegnare tutto lo staff.")
         vice_id = pres_id = resp_id = None
+
+    mostra_stato_in_fondo("Stato base e mazzo di inizio RUN", stats_12, carte_12)
 
     st.markdown("")
     col_back, col_next = st.columns([1, 3])
     with col_back:
-        if st.button("← Torna a 1B"):
+        if st.button("← Indietro"):
             vai_a_step(2)
     with col_next:
-        if st.button("Completa e vai al Riepilogo →", type="primary"):
-            st.session_state.data_1c = {
+        if st.button("Conferma e visualizza la Squadra completa →", type="primary"):
+            st.session_state.data_squadra_rosa = {
                 "nome_squadra": nome_squadra.strip() or "Polemica Team",
-                "seed_pool": int(st.session_state.data_1c["seed_pool"]),
+                "seed_pool": int(st.session_state.data_squadra_rosa["seed_pool"]),
                 "scelti_ids": scelti_ids,
                 "auto_fill": auto_fill,
                 "vice_id": vice_id,
@@ -663,67 +681,101 @@ elif st.session_state.step == 3:
             vai_a_step(4)
 
 # =====================================================================
-# STEP 4: RIEPILOGO
+# TAPPA 4: RIEPILOGO COMPLETO DELLA SQUADRA
 # =====================================================================
 else:
-    st.markdown('<span class="step-badge">RIEPILOGO RUN</span>', unsafe_allow_html=True)
-    d1a = st.session_state.data_1a
-    d1b = st.session_state.data_1b
-    d1c = st.session_state.data_1c
+    st.markdown('<span class="step-badge">SQUADRA COMPLETA · INIZIO RUN</span>', unsafe_allow_html=True)
+    d_is = st.session_state.data_identita_stile
+    d_tr = st.session_state.data_tattica_ruolo
+    d_sr = st.session_state.data_squadra_rosa
 
-    schieramento, is_gioc_all, stats, carte, scheda_ag = calcola_stato_1ab(
-        d1a["mod_label"], d1a["idea_label"], d1b["tatt_label"], d1b["spec_label"],
-        d1b["ruolo_run"], d1b["ruolo_campo"], d1a["nome"], d1a["cognome"], d1a["soprannome"]
-    )
+    schieramento, is_gioc_all, stats, carte, scheda_ag = calcola_stato_completo(d_is, d_tr)
 
-    nome_completo = f"{d1a['nome']} {d1a['cognome']}".strip()
-    if d1a["soprannome"]:
-        nome_completo += f" ('{d1a['soprannome']}')"
+    nome_completo = f"{d_is['nome']} {d_is['cognome']}".strip()
+    if d_is["soprannome"]:
+        nome_completo += f" ('{d_is['soprannome']}')"
 
-    st.subheader(f"{d1c['nome_squadra']} — Riepilogo Setup")
-    st.markdown(
-        f"**Allenatore:** {nome_completo} · **Modulo:** `{schieramento}` · "
-        f"**Modalità:** {'Giocatore-allenatore' if is_gioc_all else 'Solo allenatore'}"
-    )
-
-    mostra_stato_e_carte("Stato finale e mazzo completo generato", stats, carte)
-
-    nome_puro = f"{d1a['nome']} {d1a['cognome']}".strip()
-    pool_40 = genera_pool_40(escludi_nome=nome_puro if is_gioc_all else "", seed=int(d1c["seed_pool"]))
+    nome_puro = f"{d_is['nome']} {d_is['cognome']}".strip()
+    pool_40 = genera_pool_40(escludi_nome=nome_puro if is_gioc_all else "", seed=int(d_sr["seed_pool"]))
     by_id = {g["ID"]: g for g in pool_40}
 
-    vice_g = by_id.get(d1c["vice_id"])
-    pres_g = by_id.get(d1c["pres_id"])
-    resp_g = by_id.get(d1c["resp_id"])
+    vice_g = by_id.get(d_sr["vice_id"])
+    pres_g = by_id.get(d_sr["pres_id"])
+    resp_g = by_id.get(d_sr["resp_id"])
 
-    st.markdown("#### Staff assegnato (fuori dalla rosa dei 20)")
-    sc1, sc2, sc3 = st.columns(3)
-    sc1.write(f"**Vice-allenatore:** {vice_g['Nome']} (Skill {vice_g['Skill Staff']})" if vice_g else "**Vice-allenatore:** —")
-    sc2.write(f"**Presidente:** {pres_g['Nome']} (Skill {pres_g['Skill Staff']})" if pres_g else "**Presidente:** —")
-    sc3.write(f"**Responsabile:** {resp_g['Nome']} (Skill {resp_g['Skill Staff']})" if resp_g else "**Responsabile:** —")
+    st.header(f"🛡️ {d_sr['nome_squadra']}")
+    st.markdown(
+        f'<div class="summary-card">'
+        f'<strong>Allenatore:</strong> {nome_completo} &nbsp;·&nbsp; '
+        f'<strong>Modalità:</strong> {"Giocatore-allenatore" if is_gioc_all else "Solo allenatore"} &nbsp;·&nbsp; '
+        f'<strong>Modulo:</strong> {schieramento}<br>'
+        f'<strong>Idea di gioco:</strong> {d_is["idea_label"].split(" (")[0]} &nbsp;·&nbsp; '
+        f'<strong>Tattica:</strong> {d_tr["tatt_label"].split(" (")[0]} &nbsp;·&nbsp; '
+        f'<strong>Specialità:</strong> {d_tr["spec_label"].split(" (")[0]}'
+        f'</div>',
+        unsafe_allow_html=True,
+    )
+
+    st.markdown("### Staff tecnico e dirigenziale")
+    sc1, sc2, sc3, sc4 = st.columns(4)
+    sc1.markdown(f'<div class="summary-card"><strong>Allenatore</strong><br>{nome_completo}</div>', unsafe_allow_html=True)
+    sc2.markdown(
+        f'<div class="summary-card"><strong>Vice-allenatore</strong><br>'
+        f'{vice_g["Nome"] + f" (Skill {vice_g[\'Skill Staff\']})" if vice_g else "—"}</div>',
+        unsafe_allow_html=True,
+    )
+    sc3.markdown(
+        f'<div class="summary-card"><strong>Presidente</strong><br>'
+        f'{pres_g["Nome"] + f" (Skill {pres_g[\'Skill Staff\']})" if pres_g else "—"}</div>',
+        unsafe_allow_html=True,
+    )
+    sc4.markdown(
+        f'<div class="summary-card"><strong>Responsabile</strong><br>'
+        f'{resp_g["Nome"] + f" (Skill {resp_g[\'Skill Staff\']})" if resp_g else "—"}</div>',
+        unsafe_allow_html=True,
+    )
 
     rosa_finale = []
     if scheda_ag:
         rosa_finale.append(scheda_ag)
-    for gid in d1c["scelti_ids"]:
+    for gid in d_sr["scelti_ids"]:
         if gid in by_id:
             rosa_finale.append(by_id[gid])
-    rosa_finale.sort(key=lambda g: (0 if g["ID"] == 0 else 1, ORDINE_RUOLI[g["Ruolo"]], -g["OVR"]))
 
-    st.markdown(f"#### Rosa selezionata ({len(rosa_finale)} / 20)")
+    st.markdown(f"### Rosa della Squadra ({len(rosa_finale)} / 20 giocatori) — Divisa per ruolo")
     if rosa_finale:
-        df_rosa = pd.DataFrame(rosa_finale)[["ID", "Ruolo", "Nome", "ATT", "DIF", "OVR", "Stamina", "Tratto"]]
-        st.dataframe(df_rosa, use_container_width=True, hide_index=True)
+        reparti = [
+            ("POR", "🧤 Portieri"),
+            ("DIF", "🛡️ Difensori"),
+            ("CC", "⚙️ Centrocampisti"),
+            ("ATT", "⚔️ Attaccanti"),
+        ]
+        for codice_ruolo, titolo_reparto in reparti:
+            giocatori_ruolo = sorted(
+                [g for g in rosa_finale if g["Ruolo"] == codice_ruolo],
+                key=lambda x: (0 if x["ID"] == 0 else 1, -x["OVR"]),
+            )
+            st.markdown(f"**{titolo_reparto} ({len(giocatori_ruolo)})**")
+            if giocatori_ruolo:
+                df_rep = pd.DataFrame(giocatori_ruolo)[["Ruolo", "Nome", "ATT", "DIF", "OVR", "Stamina", "Tratto"]]
+                st.dataframe(df_rep, use_container_width=True, hide_index=True)
+            else:
+                st.caption("Nessun giocatore assegnato in questo ruolo.")
     else:
-        st.info("Nessun giocatore ancora confermato nella rosa. Torna allo Step 3 per selezionarli o attivare il completamento automatico.")
+        st.info("Nessun giocatore selezionato nella rosa. Torna indietro per scegliere i giocatori o attivare il completamento automatico.")
+
+    st.markdown("### Mazzo iniziale dell'allenatore")
+    st.dataframe(pd.DataFrame(carte), use_container_width=True, hide_index=True)
+
+    mostra_stato_in_fondo("Valori base finali della Squadra", stats, carte)
 
     st.markdown("")
     c_b1, c_b2 = st.columns([1, 3])
     with c_b1:
-        if st.button("← Modifica Step 3"):
+        if st.button("← Modifica Squadra / Rosa"):
             vai_a_step(3)
     with c_b2:
-        if st.button("Ricomincia nuova run"):
+        if st.button("🔄 Avvia una nuova RUN da capo"):
             st.session_state.step = 1
-            st.session_state.data_1c["scelti_ids"] = []
+            st.session_state.data_squadra_rosa["scelti_ids"] = []
             st.rerun()
