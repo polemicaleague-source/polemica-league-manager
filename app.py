@@ -71,7 +71,10 @@ step_labels = {
     7: "Step 7 di 8 · Pre-Partita & Torneo Live",
     8: "Step 8 di 8 · Disponibilità Pre-Partita",
 }
-st.progress(min(st.session_state.step, 8) / 8, text=step_labels[st.session_state.step])
+st.progress(
+    min(st.session_state.step, 8) / 8,
+    text=step_labels.get(st.session_state.step, "Matchday · Partita a Blocchi"),
+)
 
 if st.session_state.step == 1:
     st.markdown('<span class="step-badge">Identità & Stile Base</span>', unsafe_allow_html=True)
@@ -221,6 +224,9 @@ elif st.session_state.step == 6:
 
 elif st.session_state.step == 7:
     render_pre_partita_torneo(vai_a_step)
+
+elif st.session_state.step == 9:
+    render_partita_a_blocchi(vai_a_step)
 
 else:
     render_disponibilita_pre_partita(vai_a_step)
