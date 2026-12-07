@@ -2,6 +2,7 @@ import streamlit as st
 from dati_regole import IDEE, MODULI, SPECIALITA, TATTICHE, calcola_stato_completo
 from riepilogo import render_riepilogo
 from step_squadra import render_step_squadra
+from step_torneo import render_step_torneo
 from stile import applica_stile_calcistico, mostra_banner_stadio, mostra_carta_generata, mostra_stato_in_fondo
 
 st.set_page_config(
@@ -39,6 +40,13 @@ if "data_squadra_rosa" not in st.session_state:
         "pres_id": None,
         "resp_id": None,
     }
+if "data_torneo" not in st.session_state:
+    st.session_state.data_torneo = {
+        "nome_torneo": "Polemica League — Stagione 3",
+        "formula": "Campionato + Playoff finali",
+        "n_squadre": 8,
+        "seed_rivali": 2026,
+    }
 
 
 def vai_a_step(n):
@@ -49,12 +57,13 @@ def vai_a_step(n):
 mostra_banner_stadio()
 
 step_labels = {
-    1: "Tappa 1 di 3 · Identità, Modulo e Idea di gioco",
-    2: "Tappa 2 di 3 · Tattica, Specialità e Ruolo",
-    3: "Tappa 3 di 3 · Squadra, Rosa e Staff",
-    4: "Riepilogo completo della Squadra (Inizio RUN)",
+    1: "Tappa 1 di 4 · Identità, Modulo e Idea di gioco",
+    2: "Tappa 2 di 4 · Tattica, Specialità e Ruolo",
+    3: "Tappa 3 di 4 · Squadra, Rosa e Staff",
+    4: "Tappa 4 di 4 · Setting del Torneo",
+    5: "Riepilogo completo della RUN",
 }
-st.progress(min(st.session_state.step, 4) / 4, text=step_labels[st.session_state.step])
+st.progress(min(st.session_state.step, 5) / 5, text=step_labels[st.session_state.step])
 
 if st.session_state.step == 1:
     st.markdown('<span class="step-badge">Tappa 1 · Identità & Stile Base</span>', unsafe_allow_html=True)
@@ -192,6 +201,9 @@ elif st.session_state.step == 2:
 
 elif st.session_state.step == 3:
     render_step_squadra(vai_a_step)
+
+elif st.session_state.step == 4:
+    render_step_torneo(vai_a_step)
 
 else:
     render_riepilogo(vai_a_step)
